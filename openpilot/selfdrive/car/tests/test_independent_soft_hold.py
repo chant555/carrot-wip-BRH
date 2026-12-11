@@ -358,8 +358,8 @@ def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, 
     assert decoded.autoTurnSignalDirection == direction
     assert decoded.tbtRightRearBlocked
     assert decoded.laneLineInfoMonoTime == 123456789
-  # Upstream owns @112 (laneLineInfoMonoTime) since 7e88bb72, @113..@119 since 2026-11-16 and @120..@132 since 2026-11-27; the user field moved to @133.
-  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 133
+  # Upstream owns @112 (laneLineInfoMonoTime) since 7e88bb72, @113..@119 since 2026-11-16, @120..@132 since 2026-11-27 and @133..@141 since 2026-12-10; the user field moved to @142.
+  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 142
   assert car.CarState.schema.fields['laneLineInfoMonoTime'].proto.ordinal.explicit == 112
   assert car.CarState.schema.fields['autoTurnSignalDirection'].proto.ordinal.explicit == 105
 
