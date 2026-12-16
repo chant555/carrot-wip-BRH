@@ -283,7 +283,7 @@ struct CarState {
   blinkerLever @102 :UInt8;           # turn-signal lever position: 0 released, 1 one-touch (half) detent, 2 latched
   blinkerLamp @103 :UInt8;            # turn-signal lamp right now (no hold): 0 dark, 1 left lit, 2 right lit
 
-  independentSoftHoldReady @142 :Bool; # vehicle control startup complete; independent of cruise main/button state (C4 local; was @113, then @120, then @133, before upstream took @113..@141)
+  independentSoftHoldReady @148 :Bool; # vehicle control startup complete; independent of cruise main/button state (C4 local; was @113, then @120, then @133, then @142, before upstream took @113..@147)
   vehicleGps @104 :VehicleGps;
   autoTurnSignalDirection @105 :UInt8; # automatic ownership, including an unconfirmed cancellation tail
   autoTurnSignalStatus @106 :Text;
