@@ -10,8 +10,18 @@ from openpilot.selfdrive.modeld import internal_model, cheddar_model, cheddar_ru
 def test_internal_default_is_scarab_with_brh_fallback(monkeypatch, tmp_path):
   # C4 local: this branch defaults to Scarab and keeps BRH in the 'cd210' fallback slot.
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
+  monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
   assert catalog.DEFAULT_INTERNAL == 'scarab'
+  assert catalog.internal_id(pending=True) == 'scarab'
+  # Without this boot's frozen record, the running boot keeps BRH.
+  assert catalog.internal_id() == 'cd210'
+  (tmp_path / 'boot-selection.json').write_text('{corrupt')
+  assert catalog.internal_id() == 'cd210'
+  (tmp_path / 'boot-selection.json').unlink()
+  catalog.freeze_boot()
   assert catalog.internal_id() == 'scarab'
+  catalog.internal_failed()
+  assert catalog.internal_id() == 'cd210'
   assert catalog.internal_id(pending=True) == 'scarab'
   assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'BRH'
   path = Path(__file__).parents[1] / 'models/driving_supercombo.onnx'
