@@ -188,6 +188,8 @@ class TrajectoryCutInEstimate:
   entry_withdrawn: bool = False
   paired_body_entry: bool = False
   stationary_pair_alias: bool = False
+  slow_paired_entry: bool = False
+  adjacent_arrival: bool = False
 
   @property
   def identity(self) -> tuple[str, int, int]:
@@ -222,6 +224,9 @@ class _TrackState:
   paired_motion_support_until_s: float = -math.inf
   outside_until_s: float = -math.inf
   outside_side: float = 0.0
+  origin_side: float = 0.0
+  origin_until_s: float = -math.inf
+  peak_inward: float = 0.0
 
   def reset(self, continuity_id: int) -> None:
     self.continuity_id = continuity_id
@@ -237,6 +242,9 @@ class _TrackState:
     self.paired_motion_support_until_s = -math.inf
     self.outside_until_s = -math.inf
     self.outside_side = 0.0
+    self.origin_side = 0.0
+    self.origin_until_s = -math.inf
+    self.peak_inward = 0.0
 
 
 def _values_since(
@@ -453,6 +461,60 @@ def _update_latch(
   else:
     setattr(state, since_name, None)
   return time_s <= getattr(state, until_name)
+
+
+def _outer_lane_origin(model, point, side: float, d_path: float) -> bool:
+  # Model y is right-positive; radar y is left-positive. Require agreement
+  # with both the ego path and the far boundary of the neighbouring lane.
+  lines = getattr(model, "laneLines", ())
+  probs = getattr(model, "laneLineProbs", ())
+  if len(lines) < 4 or len(probs) < 4 or min(abs(d_path), abs(point.y_rel)) < 4.5:
+    return False
+  inner, outer = (1, 0) if side > 0 else (2, 3)
+  if not (probs[inner] >= 0.6 and probs[outer] >= 0.25):
+    return False
+  edges = []
+  for i in (inner, outer):
+    line = lines[i]
+    if not len(line.x) or len(line.x) != len(line.y) or not line.x[0] <= point.d_rel <= line.x[-1]:
+      return False
+    j = next((j for j in range(1, len(line.x)) if line.x[j] >= point.d_rel), None)
+    if j is None or line.x[j] <= line.x[j-1]:
+      return False
+    f = (point.d_rel - line.x[j-1]) / (line.x[j] - line.x[j-1])
+    edges.append(-side * (line.y[j-1] + f * (line.y[j] - line.y[j-1])))
+  near, far = edges
+  return (1.2 <= near <= 2.3 and 2.7 <= far - near <= 4.3
+          and side * point.y_rel > far + OUTSIDE_HISTORY_MARGIN_M)
+
+
+def _adjacent_arrival(state, point, model, time_s, d_path, short_rate, reported, history_s):
+  if not point.source.startswith("corner"):
+    return False
+  side = math.copysign(1., d_path)
+  offset = min(abs(d_path), abs(point.y_rel))
+  if (side != state.origin_side or side * point.y_rel <= 0 or time_s > state.origin_until_s
+      or offset <= PAIRED_CLOSE_BODY_HALF_WIDTH_M
+      or str(getattr(getattr(model, "meta", None), "laneChangeState", "off")) != "off"):
+    state.origin_side = 0.
+    state.peak_inward = 0.
+  if (not state.origin_side and history_s <= SHORT_MOTION_WINDOW_S and point.measured
+      and str(getattr(getattr(model, "meta", None), "laneChangeState", "off")) == "off"
+      and _outer_lane_origin(model, point, side, d_path)):
+    state.origin_side = side
+    state.origin_until_s = time_s + SLOW_ENTRY_OUTSIDE_MEMORY_S
+  if not state.origin_side:
+    return False
+  # Never suppress a close body or an imminent crossing. The short slope
+  # reacts to a vehicle straightening out sooner than the long fit.
+  gap = offset - PATH_OVERLAP_HALF_WIDTH_M
+  rate = min(short_rate, reported)
+  state.peak_inward = max(state.peak_inward, rate)
+  settling = rate < 0.75 * state.peak_inward
+  continuing = rate >= MIN_INWARD_RATE_MPS and gap <= rate * (1.5 if settling else 1.90)
+  if continuing or gap <= max(short_rate, reported) * 1.0:
+    return False
+  return history_s >= SHORT_MOTION_WINDOW_S and offset > PAIRED_CLOSE_BODY_HALF_WIDTH_M
 
 
 class TrajectoryCutInDetector:
@@ -700,6 +762,9 @@ class TrajectoryCutInDetector:
       ), default=abs(yaw_rate_rad_s))
       reported_inward = _reported_inward_speed(
         point, projection, yaw_rate_rad_s,
+      )
+      adjacent_arrival = _adjacent_arrival(
+        state, point, model, time_s, projection.d_path, short_inward_rate, reported_inward, history_s,
       )
       supported_inward_rate = max(
         inward_rate,
@@ -1646,6 +1711,8 @@ class TrajectoryCutInDetector:
         entry_withdrawn=entry_withdrawn,
         paired_body_entry=paired_body_entry,
         stationary_pair_alias=stationary_pair_alias,
+        slow_paired_entry=paired_close_entry and close_low_speed_entry,
+        adjacent_arrival=adjacent_arrival,
       ))
 
     for key, state in tuple(self._tracks.items()):
@@ -1666,3 +1733,123 @@ __all__ = (
   "TrajectoryCutInEstimate",
   "prediction_horizon_s",
 )
+
+
+def _paired_entry_supported(estimate: TrajectoryCutInEstimate, inward: float) -> bool:
+  """Corroborate a fresh, measured pair before either longitudinal role is accepted."""
+  point = estimate.point
+  overlap = estimate.time_to_overlap_s
+  if not (
+    estimate.raw_cutin and estimate.control_eligible and not estimate.entry_withdrawn
+    and not estimate.passing_before_overlap and not estimate.curve_alias and not estimate.jittering
+    and point.y_rel * estimate.d_path > 0.0
+    and estimate.recent_abs_yaw_max <= PAIRED_OUTER_BODY_MAX_ABS_YAW_RATE_RAD_S
+    and estimate.history_s >= SHORT_MOTION_WINDOW_S
+    and estimate.direction_consistency >= 0.90 and estimate.recent_direction_consistency >= 0.90
+    and estimate.lateral_net_fraction >= 0.80
+    and estimate.recent_inward_progress >= MIN_INWARD_PROGRESS_M
+    and inward >= MIN_INWARD_RATE_MPS and overlap is not None and 0.0 < overlap <= 1.90
+  ):
+    return False
+
+  # Near the body boundary, require both coordinates and both rate estimates
+  # to support entry during one short observation window.
+  outer_edge = max(abs(estimate.d_path), abs(point.y_rel))
+  gap = outer_edge - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+  if (gap <= OUTSIDE_HISTORY_MARGIN_M and overlap <= LONG_MOTION_WINDOW_S + SHORT_MOTION_WINDOW_S
+      and gap <= min(estimate.recent_inward_progress, inward * SHORT_MOTION_WINDOW_S)):
+    return True
+
+  # Bridge the approach to the existing near-range precaution zone, not
+  # side-by-side motion already inside it. Near returns retain the normal
+  # precaution without acquiring a full lead role from range alone.
+  projected_range = point.d_rel + point.v_rel * overlap
+  return (
+    estimate.predecel_risk and point.v_rel < 0.0 and 0.5 < projected_range <= 8.0 < point.d_rel
+    and gap <= inward * estimate.horizon_s
+  )
+
+
+def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterable[RadarPointSnapshot]) -> bool:
+  """Require entry geometry before a side return competes with an existing lead.
+
+  Called only after the detector's normal eligibility checks. Never create a new
+  candidate or withdraw an established track. Promotion also allows an existing
+  pre-deceleration request for the same identity through the controller.
+  """
+  if (not estimate.point.source.startswith("corner") or estimate.vision_supported
+      or estimate.point.v_lead <= MIN_MOVING_VLEAD_MPS or estimate.current_path):
+    return True
+
+  # Do not change the existing stationary-pair alias policy. A moving corner
+  # return without a front match still needs the same evidence of entry.
+  if estimate.cross_sensor_supported:
+    front = next((p for p in points if p.source == "frontRadar" and p.track_id == estimate.cross_sensor_track_id), None)
+    if front is None or not front.measured or front.v_lead <= MIN_MOVING_VLEAD_MPS:
+      return True
+
+  # Preserve close-body handoffs even if the path curves away from the radar axis.
+  offset = abs(estimate.d_path)
+  if min(offset, abs(estimate.point.y_rel)) <= PAIRED_CLOSE_BODY_HALF_WIDTH_M:
+    return True
+
+  # In slow traffic, a front return already entering the corridor can
+  # corroborate gradual motion of the outer body. Use the longer history
+  # only for a measured closing pair, never a parallel side return.
+  if (estimate.cross_sensor_supported and estimate.slow_paired_entry and estimate.raw_cutin
+      and estimate.point.measured and estimate.point.v_rel <= -0.5
+      and estimate.point.y_rel * estimate.d_path > 0.
+      and not (estimate.jittering or estimate.curve_alias or estimate.entry_withdrawn
+               or estimate.passing_before_overlap or estimate.parallel_drift or estimate.rear_pass)
+      and estimate.history_s >= LONG_MOTION_WINDOW_S
+      and estimate.recent_abs_yaw_max < PAIRED_OUTER_BODY_RANGE_CHECK_MIN_ABS_YAW_RATE_RAD_S
+      and min(estimate.direction_consistency, estimate.recent_direction_consistency) >= 0.90
+      and estimate.lateral_net_fraction >= 0.80
+      and estimate.inward_progress >= PAIRED_OUTER_BODY_MIN_INWARD_PROGRESS_M):
+    gap = max(offset, abs(estimate.point.y_rel)) - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+    conservative_rate = min(estimate.inward_rate, estimate.reported_inward_rate,
+                            estimate.recent_inward_progress / SHORT_MOTION_WINDOW_S)
+    # Do not extrapolate farther than the observed history or beyond
+    # either sensor's time to reach the front of the ego vehicle.
+    horizon = min(estimate.history_s, MAX_HISTORY_S, (estimate.point.d_rel - 0.5) / -estimate.point.v_rel)
+    if front.v_rel < 0.:
+      horizon = min(horizon, (front.d_rel - 0.5) / -front.v_rel)
+    if (front.v_rel < 0. and front.y_rel * estimate.d_path > 0. and conservative_rate > 0.
+        and gap <= min(OUTSIDE_HISTORY_MARGIN_M, estimate.inward_progress, conservative_rate * horizon)):
+      return True
+
+  # Only bridge the existing near-body uncertainty band for a measured pair.
+  # The short-window displacement must agree with both inward speed estimates.
+  inward = min(estimate.inward_rate, estimate.reported_inward_rate)
+  gap = offset - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+  if (estimate.cross_sensor_supported and gap <= OUTSIDE_HISTORY_MARGIN_M
+      and estimate.point.d_rel <= 8.0 and estimate.history_s >= SHORT_MOTION_WINDOW_S
+      and estimate.recent_direction_consistency >= MIN_DIRECTION_CONSISTENCY
+      and estimate.recent_inward_progress >= PAIRED_OUTER_BODY_MIN_INWARD_PROGRESS_M
+      and inward >= MIN_INWARD_RATE_MPS
+      and min(estimate.recent_inward_progress, inward * SHORT_MOTION_WINDOW_S) >= gap):
+    return True
+
+  if inward > 0.0 and offset - inward * LONG_MOTION_WINDOW_S <= PATH_OVERLAP_HALF_WIDTH_M:
+    return True
+  return estimate.cross_sensor_supported and _paired_entry_supported(estimate, inward)
+
+
+def supports_corner_precaution(estimate: TrajectoryCutInEstimate) -> bool:
+  """Check an existing pre-deceleration request, never create a new one."""
+  point = estimate.point
+  # Early precaution must remain available across the full handoff band,
+  # even when the measured approach briefly slows before lead promotion.
+  if (getattr(estimate, "adjacent_arrival", False) and not estimate.vision_supported
+      and not estimate.current_path and not estimate.slow_paired_entry):
+    return False
+  precaution_width = PAIRED_CLOSE_BODY_HALF_WIDTH_M + OUTSIDE_HISTORY_MARGIN_M
+  if (not point.source.startswith("corner") or estimate.current_path or estimate.vision_supported
+      or point.v_lead <= MIN_MOVING_VLEAD_MPS or point.d_rel <= 8.0
+      or point.d_rel <= -point.v_rel * 2.5
+      or min(abs(point.y_rel), abs(estimate.d_path)) <= precaution_width):
+    return True
+  # Use the detector's 1.90 s entry horizon for precaution, longer than the
+  # lead promotion window. Do not extrapolate one fast, uncorroborated rate.
+  inward = min(estimate.inward_rate, estimate.reported_inward_rate)
+  return inward > 0.0 and abs(estimate.d_path) - inward * 1.90 <= PATH_OVERLAP_HALF_WIDTH_M
