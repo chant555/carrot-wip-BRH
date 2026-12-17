@@ -94,6 +94,9 @@ class LongitudinalPlanner:
     self.coasting_percent = 0
     self.coasting_param_time = 1.0
     self.fusion_mode = 0
+    self.fusion_trial = None
+    self.fusion_extra = 0.
+    self.fusion_track = None
     self.coasting_target = 0.0
     self.tesla_traffic_stop = create_tesla_traffic_stop(CP)
     self.tesla_traffic_decision = None
@@ -173,7 +176,7 @@ class LongitudinalPlanner:
         mode = self.params.get_int('ModelLeadFusionMode')
       except (TypeError, ValueError, OverflowError):
         mode = 0
-      self.fusion_mode = mode if mode in (1, 2, 3, 4) else 0
+      self.fusion_mode = mode if mode in (1, 2, 3, 4, 5, 6) else 0
       self.coasting_percent = coasting_percent(self.params.get_int('CruiseCoastingPercent'))
     self.mpc.mode = 'blended' if sm['selfdriveState'].experimentalMode else 'acc'
 
@@ -291,9 +294,24 @@ class LongitudinalPlanner:
     )
     self.mpc.set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
-    self.mpc.update(
-      carrot, reset_state, sm['radarState'], v_cruise, x, v, a, j,
-      fusion_mode=self.fusion_mode,
+    isolated = self.fusion_mode in (5, 6)
+    if isolated:
+      from openpilot.selfdrive.controls.lib.longitudinal_model_lead import FixedFollow
+      trial_arrays = tuple(arr.copy() for arr in (x, v, a, j))
+      if self.fusion_trial is None or self.fusion_trial[0] != self.fusion_mode:
+        self.fusion_trial = (self.fusion_mode, LongitudinalMpc(dt=self.dt))
+        self.fusion_extra, self.fusion_track = 0., None
+      trial = self.fusion_trial[1]
+      trial.mode = self.mpc.mode
+      trial.set_accel_limits(accel_limits_turns[0], accel_limits_turns[1])
+      trial.set_cur_state(self.v_desired_filter.x, self.a_desired)
+      if reset_state:
+        trial.prev_a = self.mpc.prev_a.copy()
+    else:
+      self.fusion_trial = None
+      self.fusion_extra, self.fusion_track = 0., None
+    options = dict(
+      fusion_mode=0 if isolated else self.fusion_mode,
       model_leads=(sm['modelV2'].leadsV3 if self.fusion_mode and sm.valid['modelV2'] and sm.alive['modelV2']
                    and sm.valid['radarState'] and sm.alive['radarState'] else None),
       personality=sm['selfdriveState'].personality,
@@ -321,6 +339,13 @@ class LongitudinalPlanner:
         if self.tesla_traffic_decision is not None and self.tesla_traffic_decision.active else None
       ),
     )
+
+    self.mpc.update(carrot, reset_state, sm['radarState'], v_cruise, x, v, a, j, **options)
+    if isolated:
+      # The reference alone advances dynamic headway and longitudinal history.
+      options['fusion_mode'] = self.fusion_mode - 4
+      trial.update(FixedFollow(carrot, self.mpc.t_follow), reset_state, sm['radarState'], v_cruise, *trial_arrays, **options)
+      self.mpc.fusion_info = dict(trial.fusion_info)
 
     self.v_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.v_solution)
     self.a_desired_trajectory = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, self.mpc.a_solution)
@@ -436,6 +461,29 @@ class LongitudinalPlanner:
     self.apply_signal_start_guard(carrot, v_ego)
     if getattr(self, 'tesla_traffic_decision', None) is not None:
       self.apply_tesla_traffic_stop()
+
+    if isolated:
+      from openpilot.selfdrive.controls.lib.longitudinal_model_lead import extra_decel
+      info = self.mpc.fusion_info
+      primary = sm['radarState'].leadOne
+      eligible = (preview_enabled and not self.output_should_stop and not self.fcw and not force_slow_decel
+                  and not carrot.lane_change_active and not self.coasting_target and not self.mpc.failed
+                  and not trial.failed and self.mpc.source == 'lead0' and trial.source == 'lead0'
+                  and not carrot.prepare_control_active and not carrot.atc_active and info.get('reason') == 'ok'
+                  and not sm['carState'].standstill and v_ego > 2.)
+      reference = self.output_a_target
+      proposed = reference
+      if eligible and info.get('final', 0):
+        tv = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, trial.v_solution)
+        ta = np.interp(CONTROL_N_T_IDX, T_IDXS_MPC, trial.a_solution)
+        normal = get_accel_from_plan(tv, ta, CONTROL_N_T_IDX, action_t=action_t, vEgoStopping=vEgoStopping)[0]
+        preview = get_accel_from_plan(tv, ta, CONTROL_N_T_IDX, action_t=self.lead_preview_action_time, vEgoStopping=vEgoStopping)[0]
+        proposed = apply_preview_target(normal, preview, carrot.myDrivingMode)
+      same = self.fusion_track == primary.radarTrackId
+      self.fusion_extra = extra_decel(reference, proposed, self.fusion_extra if same else 0., eligible, self.dt)
+      self.fusion_track = primary.radarTrackId if eligible else None
+      self.output_a_target = reference - self.fusion_extra
+      info.update(reference=reference, proposed=proposed, extra=self.fusion_extra, trial_failed=bool(trial.failed))
 
   def apply_signal_stop_prepare(self, sm, carrot, reset_state, now=None):
     from openpilot.selfdrive.carrot.signal_stop_prepare import prepare_lead_blocked

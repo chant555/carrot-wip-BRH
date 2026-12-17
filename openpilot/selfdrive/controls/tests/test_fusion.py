@@ -33,3 +33,14 @@ def test_modes(mode,speed):
       new,d=combine(mode,l,m,radar,obs,speed,0.,1.,t,np.diff(t,prepend=0.),2.5,6.,-3.5)
       if speed==30:assert np.array_equal(obs,new)
       if speed==0:assert new[-1]>obs[-1]
+
+@pytest.mark.parametrize("base", [-3.6,-3.49,-0.29,0.,0.75])
+def test_no_relaxation(base):
+  from openpilot.selfdrive.controls.lib.longitudinal_model_lead import extra_decel
+  assert extra_decel(base,base+.4,0.,True,.05)==0.
+  assert extra_decel(base,base-.4,.05,False,.05)==0.
+  assert extra_decel(base,np.nan,.05,True,.05)==0.
+  for last in [0.,.02,.08]:
+    delta=extra_decel(base,base-.5,last,True,.05)
+    assert 0<=delta<=min(.08,last+.020001)
+    assert min(base,-3.5)<=base-delta<=base

@@ -51,3 +51,22 @@ def combine(mode, lead, m, radar, obs, v_ego, a0, tau, t, dt, brake, stop, amin)
     if len(m.v)>i:
       info['m'+str(h)] = m.v[i]-m.v[0]
   return chosen, info
+
+
+class FixedFollow:
+  def __init__(self, carrot, tf):
+    self.carrot, self.tf = carrot, tf
+
+  def __getattr__(self, key):
+    return getattr(self.carrot, key)
+
+  def get_T_FOLLOW(self, *args):
+    return self.tf
+
+
+def extra_decel(reference, proposed, last, eligible, dt):
+  # Offline only. Do not reduce reference braking or carry another track's adjustment.
+  if not eligible or not np.isfinite([reference, proposed, last, dt]).all() or dt <= 0:
+    return 0.
+  request = min(0.08, max(0., reference - proposed))
+  return float(max(0., min(last + 0.4 * dt, max(last - 0.4 * dt, request), reference + 3.5)))

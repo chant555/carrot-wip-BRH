@@ -431,6 +431,7 @@ class LongitudinalMpc:
       self.mode = 'acc'
     v_ego = self.x0[1]
     a_ego = self.x0[2]
+    self.failed = False
     self.status = radarstate.leadOne.status or radarstate.leadTwo.status
     t_follow = carrot.get_T_FOLLOW(personality, v_ego, a_ego)
     jerk_factor = carrot.jerk_factor
@@ -755,6 +756,7 @@ class LongitudinalMpc:
 
     t = time.monotonic()
     if self.solution_status != 0:
+      self.failed = True
       if t > self.last_cloudlog_t + 5.0:
         self.last_cloudlog_t = t
         cloudlog.warning(f"Long mpc reset, solution_status: {self.solution_status}")
