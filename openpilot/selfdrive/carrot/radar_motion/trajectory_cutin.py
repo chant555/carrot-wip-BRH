@@ -1666,3 +1666,32 @@ __all__ = (
   "TrajectoryCutInEstimate",
   "prediction_horizon_s",
 )
+
+
+def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterable[RadarPointSnapshot]) -> bool:
+  """Require entry geometry before a side return competes with an existing lead.
+
+  Called only after the detector's normal eligibility checks. Never create a new
+  candidate, change the alert/risk channels or withdraw an established track.
+  """
+  if (not estimate.point.source.startswith("corner") or estimate.vision_supported
+      or estimate.point.v_lead <= MIN_MOVING_VLEAD_MPS or estimate.current_path):
+    return True
+
+  # Do not change the existing stationary-pair alias policy. A moving corner
+  # return without a front match still needs the same evidence of entry.
+  if estimate.cross_sensor_supported:
+    front = next((p for p in points if p.source == "frontRadar" and p.track_id == estimate.cross_sensor_track_id), None)
+    if front is None or not front.measured or front.v_lead <= MIN_MOVING_VLEAD_MPS:
+      return True
+
+  # Preserve close-body handoffs even if the path curves away from the radar axis.
+  offset = abs(estimate.d_path)
+  if min(offset, abs(estimate.point.y_rel)) <= PAIRED_CLOSE_BODY_HALF_WIDTH_M:
+    return True
+
+  # Outside the body corridor, track agreement alone doesn't prove lane entry.
+  # Keep fast approaches when both measured rates predict overlap within the
+  # existing motion observation window. Reevaluate every radar update.
+  inward = min(estimate.inward_rate, estimate.reported_inward_rate)
+  return inward > 0.0 and offset - inward * LONG_MOTION_WINDOW_S <= PATH_OVERLAP_HALF_WIDTH_M
