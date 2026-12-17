@@ -14,7 +14,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
-INTERNAL = {'cd210': 'CD210', 'scarab': 'Scarab'}
+# C4 local: the default internal slot keeps upstream's 'cd210' key, but this branch ships BRH
+# in models/driving_supercombo.onnx, so it is labelled BRH.
+INTERNAL = {'cd210': 'BRH', 'scarab': 'Scarab'}
 
 
 _LOCK = threading.RLock()

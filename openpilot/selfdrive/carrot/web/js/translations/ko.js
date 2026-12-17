@@ -66,7 +66,7 @@ window.CarrotTranslations.register("ko", {
     model_library_internal: "내부 모델",
     model_library_internal_help: "외부 장치가 없거나 연결이 끊기면 사용합니다. 콤마 재부팅 후 적용되며 Scarab은 처음에 컴파일 시간이 걸립니다.",
     model_library_internal_saved: "저장됨 · 콤마 재부팅 후 적용",
-    model_library_failed: "Scarab 시작 실패 · CD210 사용 중",
+    model_library_failed: "Scarab 시작 실패 · BRH 사용 중",
     model_library_help: "eGPU와 Jetson이 하나의 선택을 공유합니다. 선택하면 다음 재부팅용으로 저장됩니다. 시동을 끄고 인터넷을 연결한 상태에서 콤마와 Jetson을 재부팅하세요. 최초 사용 시 파일을 다운로드하며, Jetson은 추론 엔진도 준비합니다.",
     model_library_current: "이번 부팅에 선택된 모델",
     model_library_next: "다음 부팅 모델",

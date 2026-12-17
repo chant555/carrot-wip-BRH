@@ -2,7 +2,7 @@
 const EN = {
   title: "Driving models", internal: "Internal model", external: "External model",
   internal_help: "Used without an external GPU or when it disconnects. Restart comma to apply. Scarab compiles on first use.",
-  internal_saved: "Saved. Restart comma to apply.", failed: "Scarab failed to start. Using CD210.",
+  internal_saved: "Saved. Restart comma to apply.", failed: "Scarab failed to start. Using BRH.",
   help: "One choice for eGPU and Jetson. Choosing saves the next-boot selection. Reboot comma and Jetson while parked with ignition off and internet available. First use downloads files; Jetson also prepares its engine.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "Next boot", saved: "Saved. Reboot comma and Jetson to apply.",
@@ -53,7 +53,7 @@ export function renderLibrary(library, force = false) {
   const card = document.getElementById("egpuModelCard");
   const state = card && !card.hidden ? document.getElementById("egpuModelState").textContent : "";
   const internal = library.internal_models;
-  const current = library.internal || "CD210";
+  const current = library.internal || "BRH";
   const next = internal?.[library.internal_selected];
   const local = `${t("internal")} ${current}${next && next !== current ? " → " + next : ""}`;
   const amount = card && !card.hidden ? document.getElementById("egpuModelAmount").textContent : "";

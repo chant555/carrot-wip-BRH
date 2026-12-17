@@ -1,4 +1,4 @@
-"""Prepare optional Scarab once at startup. CD210 stays available independently."""
+"""Prepare optional Scarab once at startup. The branch model (BRH on C4) stays available independently."""
 import hashlib
 import os
 from pathlib import Path
@@ -12,6 +12,8 @@ from openpilot.selfdrive.modeld import cheddar_runtime as runtime
 
 ROOT = Path(__file__).resolve().parent
 ARTIFACT = ROOT / 'models/scarab_tinygrad.pkl'
+# C4 local: name of the default internal model shipped as models/driving_supercombo.onnx.
+INTERNAL_MODEL_NAME = catalog.INTERNAL['cd210']
 
 
 def prepare():

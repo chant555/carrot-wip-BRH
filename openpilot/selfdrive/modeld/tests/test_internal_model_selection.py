@@ -7,10 +7,12 @@ from openpilot.common import big_model_catalog as catalog
 from openpilot.selfdrive.modeld import internal_model, cheddar_model, cheddar_runtime
 
 
-def test_internal_default_is_cd210():
+def test_internal_default_is_the_branch_brh_model():
+  # C4 local: the default internal slot ships BRH instead of upstream CD210.
+  assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'BRH'
   path = Path(__file__).parents[1] / 'models/driving_supercombo.onnx'
   with path.open('rb') as stream:
-    assert hashlib.file_digest(stream, 'sha256').hexdigest() == 'f73a9e535523d5e9acb9e642c64e33d631825dc8ba74123757d107cedd047bb5'
+    assert hashlib.file_digest(stream, 'sha256').hexdigest() == '433f85f956837606ad1f1cbee4aa7e2158ad23c768dea914b20436c97232741b'
 
 
 def test_internal_selection_is_independent_and_frozen(monkeypatch, tmp_path):

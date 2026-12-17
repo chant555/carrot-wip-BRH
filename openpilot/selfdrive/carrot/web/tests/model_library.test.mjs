@@ -29,7 +29,7 @@ test('internal changes leave the shared selection alone and survive inventory re
   const old = { document: globalThis.document, postJson: globalThis.postJson };
   t.after(() => Object.assign(globalThis, old));
   const { root, editor } = setupDocument();
-  const library = { ...data, internal: 'CD210', internal_models: { cd210: 'CD210', scarab: 'Scarab' },
+  const library = { ...data, internal: 'BRH', internal_models: { cd210: 'BRH', scarab: 'Scarab' },
     internal_effective: 'cd210', internal_selected: 'cd210' };
   let finish;
   globalThis.postJson = async (_, body) => {
@@ -47,7 +47,7 @@ test('internal changes leave the shared selection alone and survive inventory re
   finish({ library: { ...library, internal_selected: 'scarab' } });
   await saving;
   assert.deepEqual(selects().map(x => x.value), ['flip-flop', 'scarab']);
-  assert.match(root.querySelector('p').textContent, /CD210 → Scarab/);
+  assert.match(root.querySelector('p').textContent, /BRH → Scarab/);
 });
 test('model choice distinguishes current/pending/NOO and preserves in-flight choice across polls', t => {
   const old = globalThis.document;
