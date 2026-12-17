@@ -26,7 +26,7 @@ def candidate(*, source="corner235", y=3.6, **overrides):
                 cross_sensor_track_id=10, d_path=3.6, vision_supported=False, history_s=1.,
                 recent_direction_consistency=1., recent_inward_progress=.16,
                 current_path=False, cross_sensor_supported=True, inward_rate=1., reported_inward_rate=.8,
-                raw_cutin=True, control_eligible=True, entry_withdrawn=False, passing_before_overlap=False,
+                slow_paired_entry=False, raw_cutin=True, control_eligible=True, entry_withdrawn=False, passing_before_overlap=False,
                 curve_alias=False, jittering=False, recent_abs_yaw_max=.01, direction_consistency=1.,
                 lateral_net_fraction=.94, time_to_overlap_s=None, horizon_s=2., predecel_risk=False)
   return SimpleNamespace(**(values | overrides))
@@ -156,3 +156,26 @@ def test_already_near_side_return_retains_precaution_without_promotion(side, dis
   e.point.v_rel = -1.5
   assert supports_corner_precaution(e)
   assert not promote(e)
+
+
+@pytest.mark.parametrize("sign", [-1., 1.])
+def test_slow_entry_needs_two_closing_sensors_and_long_coherent_motion(sign):
+  def slow(front_rel=-1.5, rel=-1.3, **options):
+    args = dict(y=sign * 2.74, d_path=sign * 2.74, slow_paired_entry=True,
+                history_s=1.4, inward_rate=.21, reported_inward_rate=.11, inward_progress=.16,
+                recent_inward_progress=.045, parallel_drift=False, rear_pass=False)
+    e = candidate(**(args | options))
+    e.point.measured = True
+    e.point.d_rel, e.point.v_rel = 4.7, rel
+    front = SimpleNamespace(source="frontRadar", measured=True, track_id=10,
+                            v_lead=3., d_rel=6.4, v_rel=front_rel, y_rel=sign * 2.)
+    return supports_corner_promotion(e, [front])
+
+  assert slow()
+  for override in (dict(slow_paired_entry=False), dict(history_s=.5), dict(inward_progress=.09),
+                   dict(front_rel=0.), dict(rel=-.1), dict(rel=-6.), dict(front_rel=-9.),
+                   dict(cross_sensor_supported=False), dict(recent_inward_progress=.01),
+                   dict(reported_inward_rate=.03), dict(recent_abs_yaw_max=.025),
+                   dict(parallel_drift=True), dict(rear_pass=True), dict(raw_cutin=False),
+                   dict(recent_direction_consistency=.4), dict(y=-sign * 2.74)):
+    assert not slow(**override), override

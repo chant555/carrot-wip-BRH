@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import time
+import math
 import numpy as np
 
 from openpilot.cereal import log
@@ -51,6 +52,54 @@ def get_coast_accel(pitch):
   return np.sin(pitch) * -5.65 - 0.3  # fitted from data using xx/projects/allow_throttle/compute_coast_accel.py
 
 
+class ClosingTail:
+  """Taper a small cruise command only on the opening-to-closing transition."""
+
+  def __init__(self):
+    self.reset()
+
+  def reset(self):
+    self.track = -1
+    self.stamp = 0
+    self.opening = 0.
+    self.armed_until = 0
+    self.previous = 0.
+    self.trim = 0.
+
+  def trim_for(self, track, stamp, relative, speed, reserve, target, future):
+    if (track < 0 or stamp <= 0 or speed <= 5. or target <= 0. or
+        not all(math.isfinite(v) for v in (relative, speed, reserve, target, future))):
+      self.reset()
+      return 0.
+    if track != self.track or stamp < self.stamp or stamp - self.stamp > 150_000_000:
+      self.reset()
+      self.track, self.stamp, self.previous = track, stamp, target
+      return 0.
+    dt = (stamp - self.stamp) * 1e-9
+    self.stamp = stamp
+    if relative >= .5 and target >= .30:
+      self.opening += dt
+      if self.opening >= .35:
+        self.armed_until = stamp + 3_000_000_000
+    else:
+      self.opening = 0.
+
+    # Consume the opening history on the first meaningful reversal. Never
+    # trigger later in an unrelated braking or recovery phase.
+    start = stamp <= self.armed_until and -.25 <= relative < -.05
+    if relative < -.05:
+      self.armed_until = 0
+    continuing = self.trim > 0. and relative < -.05
+    if ((start or continuing) and reserve <= .10 * speed and target <= .10 and future < 0.):
+      # Bound the rate of the resulting target, without slowing a steeper
+      # reduction from the planner. Never turn positive demand into braking.
+      self.trim = max(0., target - max(0., self.previous - .35 * dt))
+    else:
+      self.trim = min(target, max(0., self.trim - .15 * dt))
+    self.previous = target - self.trim
+    return self.trim
+
+
 class LongitudinalPlanner:
   def __init__(self, CP, init_v=0.0, init_a=0.0, dt=DT_MDL):
     self.CP = CP
@@ -75,6 +124,8 @@ class LongitudinalPlanner:
     self.lead_preview = 0.0
     self.lead_preview_action_time = 0.0
     self.lead_preview_accel = 0.0
+    self.closing_tail = ClosingTail()
+    self.closing_trim = 0.0
     self.lead_track_ids = [-1, -1]
     self.lead_track_frames = [0, 0]
 
@@ -433,6 +484,31 @@ class LongitudinalPlanner:
       output_a_target_preview,
       carrot.myDrivingMode,
     ) if preview_enabled else output_a_target_base
+    # Trim only the residual positive command. Keep the solver history and
+    # all braking, stop, intervention and secondary-lead decisions independent.
+    primary = leads[0]
+    enabled = (
+      preview_enabled and self.CP.openpilotLongitudinalControl and sm['carControl'].longActive
+      and not force_slow_decel and not output_should_stop_mpc and not self.fcw
+      and self.mpc.source == 'cruise' and not self.mpc.failed and not self.fusion_mode
+      and not getattr(self, 'tesla_traffic_blended', False) and not carrot.lane_change_active and not carrot.atc_active
+      and not carrot.prepare_control_active and cutin_predecel_limit is None
+      and primary.status and primary.radar and primary.radarTrackId >= 0 and primary.modelProb >= 0.90
+      and not leads[1].status and not sm['radarState'].leadsCutIn
+      and sm.all_checks(service_list=['carState', 'controlsState', 'selfdriveState', 'radarState', 'modelV2'])
+    )
+    if enabled:
+      self.closing_trim = self.closing_tail.trim_for(
+        primary.radarTrackId, sm['radarState'].mdMonoTime, primary.vRel, v_ego,
+        primary.dRel - (self.mpc.base_desired_distances[0] + self.mpc.lead_gap_margins[0, 0]),
+        output_a_target_mpc, float(np.interp(1.75, T_IDXS_MPC, self.mpc.a_solution)))
+      if self.closing_trim > 0.0:
+        output_a_target_mpc -= self.closing_trim
+        output_v_target_mpc -= min(self.closing_trim * self.dt, max(0., output_v_target_mpc - v_ego))
+    else:
+      self.closing_tail.reset()
+      self.closing_trim = 0.0
+
     output_a_target_e2e = sm['modelV2'].action.desiredAcceleration
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
     output_v_target_now_e2e = sm['modelV2'].action.desiredVelocity

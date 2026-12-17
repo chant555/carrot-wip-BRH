@@ -188,6 +188,7 @@ class TrajectoryCutInEstimate:
   entry_withdrawn: bool = False
   paired_body_entry: bool = False
   stationary_pair_alias: bool = False
+  slow_paired_entry: bool = False
 
   @property
   def identity(self) -> tuple[str, int, int]:
@@ -1646,6 +1647,7 @@ class TrajectoryCutInDetector:
         entry_withdrawn=entry_withdrawn,
         paired_body_entry=paired_body_entry,
         stationary_pair_alias=stationary_pair_alias,
+        slow_paired_entry=paired_close_entry and close_low_speed_entry,
       ))
 
     for key, state in tuple(self._tracks.items()):
@@ -1725,6 +1727,31 @@ def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterabl
   offset = abs(estimate.d_path)
   if min(offset, abs(estimate.point.y_rel)) <= PAIRED_CLOSE_BODY_HALF_WIDTH_M:
     return True
+
+  # In slow traffic, a front return already entering the corridor can
+  # corroborate gradual motion of the outer body. Use the longer history
+  # only for a measured closing pair, never a parallel side return.
+  if (estimate.cross_sensor_supported and estimate.slow_paired_entry and estimate.raw_cutin
+      and estimate.point.measured and estimate.point.v_rel <= -0.5
+      and estimate.point.y_rel * estimate.d_path > 0.
+      and not (estimate.jittering or estimate.curve_alias or estimate.entry_withdrawn
+               or estimate.passing_before_overlap or estimate.parallel_drift or estimate.rear_pass)
+      and estimate.history_s >= LONG_MOTION_WINDOW_S
+      and estimate.recent_abs_yaw_max < PAIRED_OUTER_BODY_RANGE_CHECK_MIN_ABS_YAW_RATE_RAD_S
+      and min(estimate.direction_consistency, estimate.recent_direction_consistency) >= 0.90
+      and estimate.lateral_net_fraction >= 0.80
+      and estimate.inward_progress >= PAIRED_OUTER_BODY_MIN_INWARD_PROGRESS_M):
+    gap = max(offset, abs(estimate.point.y_rel)) - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+    conservative_rate = min(estimate.inward_rate, estimate.reported_inward_rate,
+                            estimate.recent_inward_progress / SHORT_MOTION_WINDOW_S)
+    # Do not extrapolate farther than the observed history or beyond
+    # either sensor's time to reach the front of the ego vehicle.
+    horizon = min(estimate.history_s, MAX_HISTORY_S, (estimate.point.d_rel - 0.5) / -estimate.point.v_rel)
+    if front.v_rel < 0.:
+      horizon = min(horizon, (front.d_rel - 0.5) / -front.v_rel)
+    if (front.v_rel < 0. and front.y_rel * estimate.d_path > 0. and conservative_rate > 0.
+        and gap <= min(OUTSIDE_HISTORY_MARGIN_M, estimate.inward_progress, conservative_rate * horizon)):
+      return True
 
   # Only bridge the existing near-body uncertainty band for a measured pair.
   # The short-window displacement must agree with both inward speed estimates.
