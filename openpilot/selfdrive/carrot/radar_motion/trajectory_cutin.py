@@ -1690,8 +1690,33 @@ def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterabl
   if min(offset, abs(estimate.point.y_rel)) <= PAIRED_CLOSE_BODY_HALF_WIDTH_M:
     return True
 
-  # Outside the body corridor, track agreement alone doesn't prove lane entry.
-  # Keep fast approaches when both measured rates predict overlap within the
-  # existing motion observation window. Reevaluate every radar update.
+  # Only bridge the existing near-body uncertainty band for a measured pair.
+  # The short-window displacement must agree with both inward speed estimates.
   inward = min(estimate.inward_rate, estimate.reported_inward_rate)
+  gap = offset - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+  if (estimate.cross_sensor_supported and gap <= OUTSIDE_HISTORY_MARGIN_M
+      and estimate.point.d_rel <= 8.0 and estimate.history_s >= SHORT_MOTION_WINDOW_S
+      and estimate.recent_direction_consistency >= MIN_DIRECTION_CONSISTENCY
+      and estimate.recent_inward_progress >= PAIRED_OUTER_BODY_MIN_INWARD_PROGRESS_M
+      and inward >= MIN_INWARD_RATE_MPS
+      and min(estimate.recent_inward_progress, inward * SHORT_MOTION_WINDOW_S) >= gap):
+    return True
+
   return inward > 0.0 and offset - inward * LONG_MOTION_WINDOW_S <= PATH_OVERLAP_HALF_WIDTH_M
+
+
+def supports_corner_precaution(estimate: TrajectoryCutInEstimate) -> bool:
+  """Check an existing pre-deceleration request, never create a new one."""
+  point = estimate.point
+  # Early precaution must remain available across the full handoff band,
+  # even when the measured approach briefly slows before lead promotion.
+  precaution_width = PAIRED_CLOSE_BODY_HALF_WIDTH_M + OUTSIDE_HISTORY_MARGIN_M
+  if (not point.source.startswith("corner") or estimate.current_path or estimate.vision_supported
+      or point.v_lead <= MIN_MOVING_VLEAD_MPS or point.d_rel <= 8.0
+      or point.d_rel <= -point.v_rel * 2.5
+      or min(abs(point.y_rel), abs(estimate.d_path)) <= precaution_width):
+    return True
+  # Use the detector's 1.90 s entry horizon for precaution, longer than the
+  # lead promotion window. Do not extrapolate one fast, uncorroborated rate.
+  inward = min(estimate.inward_rate, estimate.reported_inward_rate)
+  return inward > 0.0 and abs(estimate.d_path) - inward * 1.90 <= PATH_OVERLAP_HALF_WIDTH_M
