@@ -44,3 +44,15 @@ def test_no_relaxation(base):
     delta=extra_decel(base,base-.5,last,True,.05)
     assert 0<=delta<=min(.08,last+.020001)
     assert min(base,-3.5)<=base-delta<=base
+
+
+@pytest.mark.parametrize("choice,expected", [(0, 0), (1, 5), (2, 6), (-1, 0), (3, 0), (4, 0), (5, 0), (6, 0), (None, 0)])
+def test_web_choices_only_allow_bounded_predictions(choice, expected):
+  from openpilot.selfdrive.controls.lib.longitudinal_planner import read_lead_fusion_mode
+  params = NS(get_int=lambda name: {"ModelLeadFusionMode": choice}[name])
+  assert read_lead_fusion_mode(params) == expected
+
+
+def test_malformed_fusion_setting_defaults_to_off():
+  from openpilot.selfdrive.controls.lib.longitudinal_planner import read_lead_fusion_mode
+  assert read_lead_fusion_mode(NS(get_int=lambda name: int("bad"))) == 0

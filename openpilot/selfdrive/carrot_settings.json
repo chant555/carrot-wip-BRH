@@ -574,7 +574,8 @@
           "params": [
             "EnableRadarTracks",
             "RadarTrackFlip",
-            "EnableCornerRadar"
+            "EnableCornerRadar",
+            "ModelLeadFusionMode"
           ]
         },
         {
@@ -3525,6 +3526,41 @@
       "max": 2,
       "default": 0,
       "unit": 1
+    },
+    {
+      "group": "레이더설정",
+      "name": "ModelLeadFusionMode",
+      "title": "첫 앞차 신경예측융합",
+      "descr": "OFF · 첫 앞차 예측 보정 끔\nA · 더 보수적인 예측 선택\nB · 두 예측을 상황에 따라 혼합\nA와 B는 시험용이며 후반 가속 보정이 꺼짐. 정차 후 변경하고 재시동 필요.",
+      "egroup": "RADAR",
+      "etitle": "First Lead Neural Prediction Fusion",
+      "edescr": "OFF · No first-lead prediction adjustment\nA · Use the more conservative prediction\nB · Blend both predictions based on conditions\nA and B are experimental and disable late acceleration trimming. Change while parked and restart.",
+      "cgroup": "雷达设置",
+      "ctitle": "第一前车神经预测融合",
+      "cdescr": "OFF · 关闭第一前车预测修正\nA · 采用更保守的预测\nB · 根据情况融合两种预测\nA 和 B 为试验模式，会关闭加速末段修正。请停车后更改并重新启动。",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "unit": 1,
+      "control": "segmented",
+      "options": {
+        "ko": [
+          "OFF",
+          "A",
+          "B"
+        ],
+        "en": [
+          "OFF",
+          "A",
+          "B"
+        ],
+        "zh": [
+          "OFF",
+          "A",
+          "B"
+        ]
+      },
+      "risk": "high"
     },
     {
       "group": "시작",

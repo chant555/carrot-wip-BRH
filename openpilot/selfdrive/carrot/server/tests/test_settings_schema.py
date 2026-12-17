@@ -717,7 +717,19 @@ def test_carrot_radar_is_fixed_without_mode_or_sensitivity(settings, params):
     "EnableRadarTracks",
     "RadarTrackFlip",
     "EnableCornerRadar",
+    "ModelLeadFusionMode",
   ]
+
+
+def test_first_lead_prediction_choices(params):
+  item = next(p for p in params if p["name"] == "ModelLeadFusionMode")
+  assert (item["min"], item["max"], item["default"], item["unit"]) == (0, 2, 0, 1)
+  assert item["control"] == "segmented" and item["risk"] == "high"
+  for lang, desc, restart in (("ko", "descr", "재시동"), ("en", "edescr", "restart"), ("zh", "cdescr", "重新启动")):
+    assert item["options"][lang] == ["OFF", "A", "B"]
+    assert [line.split(" · ")[0] for line in item[desc].splitlines()[:3]] == item["options"][lang]
+    assert restart in item[desc]
+  assert '{"ModelLeadFusionMode", {PERSISTENT, INT, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
 
 
 def test_parameter_names_are_unique(params):

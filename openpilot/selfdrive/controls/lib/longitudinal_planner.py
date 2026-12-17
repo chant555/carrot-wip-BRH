@@ -100,6 +100,15 @@ class ClosingTail:
     return self.trim
 
 
+def read_lead_fusion_mode(params):
+  # Web choices are contiguous. Only the isolated, bounded trials may run.
+  try:
+    choice = params.get_int('ModelLeadFusionMode')
+  except (TypeError, ValueError, OverflowError):
+    return 0
+  return {1: 5, 2: 6}.get(choice, 0)
+
+
 class LongitudinalPlanner:
   def __init__(self, CP, init_v=0.0, init_a=0.0, dt=DT_MDL):
     self.CP = CP
@@ -144,7 +153,8 @@ class LongitudinalPlanner:
     self.coasting = CruiseCoastingPlan()
     self.coasting_percent = 0
     self.coasting_param_time = 1.0
-    self.fusion_mode = 0
+    # Latch at planner start so a web edit cannot switch plans mid-drive.
+    self.fusion_mode = read_lead_fusion_mode(self.params)
     self.fusion_trial = None
     self.fusion_extra = 0.
     self.fusion_track = None
@@ -223,11 +233,6 @@ class LongitudinalPlanner:
     self.coasting_param_time += self.dt
     if self.coasting_param_time >= 1.0:
       self.coasting_param_time = 0.0
-      try:
-        mode = self.params.get_int('ModelLeadFusionMode')
-      except (TypeError, ValueError, OverflowError):
-        mode = 0
-      self.fusion_mode = mode if mode in (1, 2, 3, 4, 5, 6) else 0
       self.coasting_percent = coasting_percent(self.params.get_int('CruiseCoastingPercent'))
     self.mpc.mode = 'blended' if sm['selfdriveState'].experimentalMode else 'acc'
 
@@ -362,7 +367,7 @@ class LongitudinalPlanner:
       self.fusion_trial = None
       self.fusion_extra, self.fusion_track = 0., None
     options = dict(
-      fusion_mode=0 if isolated else self.fusion_mode,
+      fusion_mode=0,
       model_leads=(sm['modelV2'].leadsV3 if self.fusion_mode and sm.valid['modelV2'] and sm.alive['modelV2']
                    and sm.valid['radarState'] and sm.alive['radarState'] else None),
       personality=sm['selfdriveState'].personality,

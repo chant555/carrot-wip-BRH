@@ -1,0 +1,48 @@
+--- a/EN-First-Lead-Neural-Prediction-Fusion.md
++++ b/EN-First-Lead-Neural-Prediction-Fusion.md
+@@ -31 +31,12 @@
+-<!-- CARROT:REVIEW reviewed-for="" -->
++<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
++### Behavior
++
++OFF keeps the original first-lead prediction. A chooses the more conservative prediction after accounting for stopping distance. B blends both predictions.
++<!-- CARROT:SECTION:END BEHAVIOR -->
++
++<!-- CARROT:SECTION:BEGIN USAGE -->
++### Usage
++
++Change while parked and restart. Both experimental modes disable late acceleration trimming. Select OFF and restart to restore it.
++<!-- CARROT:SECTION:END USAGE -->
+--- a/KO-첫-앞차-신경예측융합.md
++++ b/KO-첫-앞차-신경예측융합.md
+@@ -31 +31,12 @@
+-<!-- CARROT:REVIEW reviewed-for="" -->
++<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
++### 동작
++
++OFF에서는 기존 앞차 예측을 사용합니다. A는 정지거리를 고려해 더 보수적인 예측을 선택하고 B는 두 예측을 혼합합니다.
++<!-- CARROT:SECTION:END BEHAVIOR -->
++
++<!-- CARROT:SECTION:BEGIN USAGE -->
++### 사용
++
++정차 후 변경하고 재시동합니다. 두 시험 모드에서는 후반 가속 보정이 꺼집니다. 이 보정을 복원하려면 OFF를 선택하고 재시동합니다.
++<!-- CARROT:SECTION:END USAGE -->
+--- a/ZH-第一前车神经预测融合.md
++++ b/ZH-第一前车神经预测融合.md
+@@ -31 +31,12 @@
+-<!-- CARROT:REVIEW reviewed-for="" -->
++<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
++### 工作原理
++
++OFF 保留原有的第一前车预测。A 考虑停车距离后采用更保守的预测。B 融合两种预测。
++<!-- CARROT:SECTION:END BEHAVIOR -->
++
++<!-- CARROT:SECTION:BEGIN USAGE -->
++### 使用方法
++
++请停车后更改并重新启动。两种试验模式都会关闭加速末段修正。选择 OFF 并重新启动即可恢复。
++<!-- CARROT:SECTION:END USAGE -->
