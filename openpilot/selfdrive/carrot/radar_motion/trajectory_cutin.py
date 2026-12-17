@@ -1668,11 +1668,47 @@ __all__ = (
 )
 
 
+def _paired_entry_supported(estimate: TrajectoryCutInEstimate, inward: float) -> bool:
+  """Corroborate a fresh, measured pair before either longitudinal role is accepted."""
+  point = estimate.point
+  overlap = estimate.time_to_overlap_s
+  if not (
+    estimate.raw_cutin and estimate.control_eligible and not estimate.entry_withdrawn
+    and not estimate.passing_before_overlap and not estimate.curve_alias and not estimate.jittering
+    and point.y_rel * estimate.d_path > 0.0
+    and estimate.recent_abs_yaw_max <= PAIRED_OUTER_BODY_MAX_ABS_YAW_RATE_RAD_S
+    and estimate.history_s >= SHORT_MOTION_WINDOW_S
+    and estimate.direction_consistency >= 0.90 and estimate.recent_direction_consistency >= 0.90
+    and estimate.lateral_net_fraction >= 0.80
+    and estimate.recent_inward_progress >= MIN_INWARD_PROGRESS_M
+    and inward >= MIN_INWARD_RATE_MPS and overlap is not None and 0.0 < overlap <= 1.90
+  ):
+    return False
+
+  # Near the body boundary, require both coordinates and both rate estimates
+  # to support entry during one short observation window.
+  outer_edge = max(abs(estimate.d_path), abs(point.y_rel))
+  gap = outer_edge - PAIRED_CLOSE_BODY_HALF_WIDTH_M
+  if (gap <= OUTSIDE_HISTORY_MARGIN_M and overlap <= LONG_MOTION_WINDOW_S + SHORT_MOTION_WINDOW_S
+      and gap <= min(estimate.recent_inward_progress, inward * SHORT_MOTION_WINDOW_S)):
+    return True
+
+  # Bridge the approach to the existing near-range precaution zone, not
+  # side-by-side motion already inside it. Near returns retain the normal
+  # precaution without acquiring a full lead role from range alone.
+  projected_range = point.d_rel + point.v_rel * overlap
+  return (
+    estimate.predecel_risk and point.v_rel < 0.0 and 0.5 < projected_range <= 8.0 < point.d_rel
+    and gap <= inward * estimate.horizon_s
+  )
+
+
 def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterable[RadarPointSnapshot]) -> bool:
   """Require entry geometry before a side return competes with an existing lead.
 
   Called only after the detector's normal eligibility checks. Never create a new
-  candidate, change the alert/risk channels or withdraw an established track.
+  candidate or withdraw an established track. Promotion also allows an existing
+  pre-deceleration request for the same identity through the controller.
   """
   if (not estimate.point.source.startswith("corner") or estimate.vision_supported
       or estimate.point.v_lead <= MIN_MOVING_VLEAD_MPS or estimate.current_path):
@@ -1702,7 +1738,9 @@ def supports_corner_promotion(estimate: TrajectoryCutInEstimate, points: Iterabl
       and min(estimate.recent_inward_progress, inward * SHORT_MOTION_WINDOW_S) >= gap):
     return True
 
-  return inward > 0.0 and offset - inward * LONG_MOTION_WINDOW_S <= PATH_OVERLAP_HALF_WIDTH_M
+  if inward > 0.0 and offset - inward * LONG_MOTION_WINDOW_S <= PATH_OVERLAP_HALF_WIDTH_M:
+    return True
+  return estimate.cross_sensor_supported and _paired_entry_supported(estimate, inward)
 
 
 def supports_corner_precaution(estimate: TrajectoryCutInEstimate) -> bool:
