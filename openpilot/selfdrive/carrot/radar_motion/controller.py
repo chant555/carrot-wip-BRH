@@ -56,6 +56,8 @@ from openpilot.selfdrive.carrot.radar_motion.primary import (
 )
 from openpilot.selfdrive.carrot.radar_motion.trajectory_cutin import (
   TrajectoryCutInDetector,
+  supports_corner_promotion,
+  supports_corner_precaution,
 )
 from openpilot.selfdrive.carrot.radar_motion.trajectory_cutout import TrajectoryCutOutTracker
 from openpilot.selfdrive.carrot.radar_motion.stationary_lane import StoppingLaneCornerTracker
@@ -1258,9 +1260,14 @@ class DPathRadarController:
         and can_compete
       )
       confirmed_cutin = detected_cutin and estimate.control_eligible
+      radar_primary = lead_one is not None and lead_one.get("status") and lead_one.get("radar")
+      if confirmed_cutin and active_identity != identity and radar_primary:
+        confirmed_cutin = supports_corner_promotion(estimate, points)
       if detected_cutin:
         confirmed_cutin_leads.append(lead)
-      if self.cut_in_sensitivity > 0 and estimate.predecel_risk and can_compete:
+      if (self.cut_in_sensitivity > 0 and estimate.predecel_risk and can_compete
+          and (not radar_primary or confirmed_cutin or active_identity == identity
+               or supports_corner_precaution(estimate))):
         risk_leads.append(lead)
       # A withdrawn entry or side pass cannot retain a full lead role. Keep the independently
       # gated, bounded low-speed pre-deceleration path above available when
