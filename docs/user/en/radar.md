@@ -74,7 +74,7 @@ In **Settings → Vehicle & Hardware → Radar → First Lead Neural Prediction 
 
 - `OFF` (0, default) keeps the radar prediction, second-lead selection and late acceleration trimming.
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
-- `B` (2) blends the predictions based on distance and speed.
+- `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
 
 Both experimental modes require matching vision and radar observations of the first lead. Extra deceleration is limited to 0.08 m/s². They disable late acceleration trimming, so acceleration may persist longer when the gap starts to close. Choose `OFF` and restart to restore the default behavior.
 

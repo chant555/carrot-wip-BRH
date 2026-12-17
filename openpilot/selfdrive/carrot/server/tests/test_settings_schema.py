@@ -727,8 +727,12 @@ def test_first_lead_prediction_choices(params):
   assert item["control"] == "segmented" and item["risk"] == "high"
   for lang, desc, restart in (("ko", "descr", "재시동"), ("en", "edescr", "restart"), ("zh", "cdescr", "重新启动")):
     assert item["options"][lang] == ["OFF", "A", "B"]
-    assert [line.split(" · ")[0] for line in item[desc].splitlines()[:3]] == item["options"][lang]
+    assert [line.split(" · ")[0] for line in item[desc].splitlines()[1:4]] == item["options"][lang]
     assert restart in item[desc]
+    guide = item["guide"][lang]
+    assert guide[0] and guide[1].startswith("A · ") and guide[2].startswith("B · ")
+    assert "OFF" in guide[3]
+    assert "0.08" in guide[-1]
   assert '{"ModelLeadFusionMode", {PERSISTENT, INT, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
 
 

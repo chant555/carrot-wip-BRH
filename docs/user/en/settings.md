@@ -372,7 +372,7 @@ For dPath RadarD, `EnableRadarTracks=-2` is the vision-only experiment; `-1` alw
 
 `RadarTrackFlip` offers `0: Normal` (default) and `1: Invert left/right`. It inverts both lateral position and lateral velocity of front radar tracks for lead selection and display, preserving SCC, corner radar and vision. There is no automatic inversion by vehicle model; use it only after confirming a left/right mismatch. Restart the vehicle or reboot the device to apply it at the next OnRoad start. See [radar left/right inversion](radar.md#radar-track-flip).
 
-[First Lead Neural Prediction Fusion](radar.md#first-lead-prediction) defaults to `OFF`. Choose `A` for the more conservative prediction or `B` to blend both predictions. Change while parked and restart.
+[First Lead Neural Prediction Fusion](radar.md#first-lead-prediction) defaults to `OFF`. Choose `A` for the more conservative prediction or `B` to blend both predictions. Change while parked and restart. Clear movement into your path can trigger early slowing. Vehicles staying in the adjacent lane are less likely to cause unnecessary slowing. This also works with OFF.
 
 In versions supporting Bosch MRRevo14F reception, detecting the Bosch message group on a Bosch MRRevo14F candidate platform (vehicle-validated only on the Elantra AD) with `EnableRadarTracks=1`–`3` enables passive reception of tracks already being transmitted, skipping startup radar-activation UDS writes and SCC ECU communication disabling. `EnableRadarTracksResult` is not updated; check actual reception, CAN validity and radar errors. Passive reception does not mean all vehicle control is disabled. See the [Bosch passive reception exception](radar.md#bosch-passive-reception).
 

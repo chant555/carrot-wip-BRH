@@ -2,11 +2,11 @@
 +++ b/EN-First-Lead-Neural-Prediction-Fusion.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### Behavior
 +
-+OFF keeps the original first-lead prediction. A chooses the more conservative prediction after accounting for stopping distance. B blends both predictions.
++Radar provides lead distance and speed. The vision network predicts how the lead will accelerate or brake. A · Choose the prediction that places the lead closer after accounting for its stopping distance. B · Favor A when stopping space is tight and give the neural prediction more weight as space increases.
 +<!-- CARROT:SECTION:END BEHAVIOR -->
 +
 +<!-- CARROT:SECTION:BEGIN USAGE -->
@@ -18,11 +18,11 @@
 +++ b/KO-첫-앞차-신경예측융합.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### 동작
 +
-+OFF에서는 기존 앞차 예측을 사용합니다. A는 정지거리를 고려해 더 보수적인 예측을 선택하고 B는 두 예측을 혼합합니다.
++레이더로 잰 앞차의 거리와 속도에 영상 신경망이 예측한 가속·감속을 반영합니다. A · 레이더 예측과 신경망으로 보정한 예측을 비교합니다. 앞차의 예상 정지 위치가 더 가까운 쪽을 택합니다. B · 제동 여유가 적을수록 A에 가깝게, 여유가 클수록 신경망 예측을 더 많이 반영합니다.
 +<!-- CARROT:SECTION:END BEHAVIOR -->
 +
 +<!-- CARROT:SECTION:BEGIN USAGE -->
@@ -34,11 +34,11 @@
 +++ b/ZH-第一前车神经预测融合.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="6f0ed2d3f53716635e31be9761a0519fd2ccae10e0667e80ccf7e3ddfb8eb8ef" reviewed-at="2026-12-17T14:21:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### 工作原理
 +
-+OFF 保留原有的第一前车预测。A 考虑停车距离后采用更保守的预测。B 融合两种预测。
++在雷达测得的前车距离和速度基础上，结合视觉神经网络预测的加减速。 A · 考虑前车的制动距离，选择预计前车停车位置更近的预测。 B · 制动余量越小越接近 A，余量越大越侧重神经网络预测。
 +<!-- CARROT:SECTION:END BEHAVIOR -->
 +
 +<!-- CARROT:SECTION:BEGIN USAGE -->
