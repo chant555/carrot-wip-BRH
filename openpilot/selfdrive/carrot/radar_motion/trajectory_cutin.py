@@ -189,6 +189,7 @@ class TrajectoryCutInEstimate:
   paired_body_entry: bool = False
   stationary_pair_alias: bool = False
   slow_paired_entry: bool = False
+  adjacent_arrival: bool = False
 
   @property
   def identity(self) -> tuple[str, int, int]:
@@ -223,6 +224,9 @@ class _TrackState:
   paired_motion_support_until_s: float = -math.inf
   outside_until_s: float = -math.inf
   outside_side: float = 0.0
+  origin_side: float = 0.0
+  origin_until_s: float = -math.inf
+  peak_inward: float = 0.0
 
   def reset(self, continuity_id: int) -> None:
     self.continuity_id = continuity_id
@@ -238,6 +242,9 @@ class _TrackState:
     self.paired_motion_support_until_s = -math.inf
     self.outside_until_s = -math.inf
     self.outside_side = 0.0
+    self.origin_side = 0.0
+    self.origin_until_s = -math.inf
+    self.peak_inward = 0.0
 
 
 def _values_since(
@@ -454,6 +461,60 @@ def _update_latch(
   else:
     setattr(state, since_name, None)
   return time_s <= getattr(state, until_name)
+
+
+def _outer_lane_origin(model, point, side: float, d_path: float) -> bool:
+  # Model y is right-positive; radar y is left-positive. Require agreement
+  # with both the ego path and the far boundary of the neighbouring lane.
+  lines = getattr(model, "laneLines", ())
+  probs = getattr(model, "laneLineProbs", ())
+  if len(lines) < 4 or len(probs) < 4 or min(abs(d_path), abs(point.y_rel)) < 4.5:
+    return False
+  inner, outer = (1, 0) if side > 0 else (2, 3)
+  if not (probs[inner] >= 0.6 and probs[outer] >= 0.25):
+    return False
+  edges = []
+  for i in (inner, outer):
+    line = lines[i]
+    if not len(line.x) or len(line.x) != len(line.y) or not line.x[0] <= point.d_rel <= line.x[-1]:
+      return False
+    j = next((j for j in range(1, len(line.x)) if line.x[j] >= point.d_rel), None)
+    if j is None or line.x[j] <= line.x[j-1]:
+      return False
+    f = (point.d_rel - line.x[j-1]) / (line.x[j] - line.x[j-1])
+    edges.append(-side * (line.y[j-1] + f * (line.y[j] - line.y[j-1])))
+  near, far = edges
+  return (1.2 <= near <= 2.3 and 2.7 <= far - near <= 4.3
+          and side * point.y_rel > far + OUTSIDE_HISTORY_MARGIN_M)
+
+
+def _adjacent_arrival(state, point, model, time_s, d_path, short_rate, reported, history_s):
+  if not point.source.startswith("corner"):
+    return False
+  side = math.copysign(1., d_path)
+  offset = min(abs(d_path), abs(point.y_rel))
+  if (side != state.origin_side or side * point.y_rel <= 0 or time_s > state.origin_until_s
+      or offset <= PAIRED_CLOSE_BODY_HALF_WIDTH_M
+      or str(getattr(getattr(model, "meta", None), "laneChangeState", "off")) != "off"):
+    state.origin_side = 0.
+    state.peak_inward = 0.
+  if (not state.origin_side and history_s <= SHORT_MOTION_WINDOW_S and point.measured
+      and str(getattr(getattr(model, "meta", None), "laneChangeState", "off")) == "off"
+      and _outer_lane_origin(model, point, side, d_path)):
+    state.origin_side = side
+    state.origin_until_s = time_s + SLOW_ENTRY_OUTSIDE_MEMORY_S
+  if not state.origin_side:
+    return False
+  # Never suppress a close body or an imminent crossing. The short slope
+  # reacts to a vehicle straightening out sooner than the long fit.
+  gap = offset - PATH_OVERLAP_HALF_WIDTH_M
+  rate = min(short_rate, reported)
+  state.peak_inward = max(state.peak_inward, rate)
+  settling = rate < 0.75 * state.peak_inward
+  continuing = rate >= MIN_INWARD_RATE_MPS and gap <= rate * (1.5 if settling else 1.90)
+  if continuing or gap <= max(short_rate, reported) * 1.0:
+    return False
+  return history_s >= SHORT_MOTION_WINDOW_S and offset > PAIRED_CLOSE_BODY_HALF_WIDTH_M
 
 
 class TrajectoryCutInDetector:
@@ -701,6 +762,9 @@ class TrajectoryCutInDetector:
       ), default=abs(yaw_rate_rad_s))
       reported_inward = _reported_inward_speed(
         point, projection, yaw_rate_rad_s,
+      )
+      adjacent_arrival = _adjacent_arrival(
+        state, point, model, time_s, projection.d_path, short_inward_rate, reported_inward, history_s,
       )
       supported_inward_rate = max(
         inward_rate,
@@ -1648,6 +1712,7 @@ class TrajectoryCutInDetector:
         paired_body_entry=paired_body_entry,
         stationary_pair_alias=stationary_pair_alias,
         slow_paired_entry=paired_close_entry and close_low_speed_entry,
+        adjacent_arrival=adjacent_arrival,
       ))
 
     for key, state in tuple(self._tracks.items()):
@@ -1775,6 +1840,9 @@ def supports_corner_precaution(estimate: TrajectoryCutInEstimate) -> bool:
   point = estimate.point
   # Early precaution must remain available across the full handoff band,
   # even when the measured approach briefly slows before lead promotion.
+  if (getattr(estimate, "adjacent_arrival", False) and not estimate.vision_supported
+      and not estimate.current_path and not estimate.slow_paired_entry):
+    return False
   precaution_width = PAIRED_CLOSE_BODY_HALF_WIDTH_M + OUTSIDE_HISTORY_MARGIN_M
   if (not point.source.startswith("corner") or estimate.current_path or estimate.vision_supported
       or point.v_lead <= MIN_MOVING_VLEAD_MPS or point.d_rel <= 8.0
