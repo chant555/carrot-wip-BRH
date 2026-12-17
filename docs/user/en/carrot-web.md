@@ -254,9 +254,9 @@ If only video is missing, check whether another browser owns the stream, whether
 ### Driving model selection (`carrot-wip`)
 
 In Tools, open **Change model**. Internal and external choices save separately.
-Choose CD210 (default) or Scarab for use without external hardware or after a disconnect.
-Park and restart comma for an internal change. Scarab compiles on first use. If preparation fails, CD210 runs for that boot.
-The optional CD210 signal observer is unavailable on Scarab.
+Choose Scarab (default) or BRH for use without external hardware or after a disconnect.
+Park and restart comma for an internal change. Scarab compiles on first use. If preparation fails, BRH runs for that boot.
+The optional BRH signal observer is unavailable on Scarab.
 
 The shared eGPU and Jetson choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2 and Springbock.
 Saving does not switch a running model. With ignition off and internet available, reboot
