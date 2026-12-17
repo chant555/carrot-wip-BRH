@@ -93,6 +93,7 @@ class LongitudinalPlanner:
     self.coasting = CruiseCoastingPlan()
     self.coasting_percent = 0
     self.coasting_param_time = 1.0
+    self.fusion_mode = 0
     self.coasting_target = 0.0
     self.tesla_traffic_stop = create_tesla_traffic_stop(CP)
     self.tesla_traffic_decision = None
@@ -168,6 +169,11 @@ class LongitudinalPlanner:
     self.coasting_param_time += self.dt
     if self.coasting_param_time >= 1.0:
       self.coasting_param_time = 0.0
+      try:
+        mode = self.params.get_int('ModelLeadFusionMode')
+      except (TypeError, ValueError, OverflowError):
+        mode = 0
+      self.fusion_mode = mode if mode in (1, 2, 3, 4) else 0
       self.coasting_percent = coasting_percent(self.params.get_int('CruiseCoastingPercent'))
     self.mpc.mode = 'blended' if sm['selfdriveState'].experimentalMode else 'acc'
 
@@ -287,6 +293,9 @@ class LongitudinalPlanner:
     self.mpc.set_cur_state(self.v_desired_filter.x, self.a_desired)
     self.mpc.update(
       carrot, reset_state, sm['radarState'], v_cruise, x, v, a, j,
+      fusion_mode=self.fusion_mode,
+      model_leads=(sm['modelV2'].leadsV3 if self.fusion_mode and sm.valid['modelV2'] and sm.alive['modelV2']
+                   and sm.valid['radarState'] and sm.alive['radarState'] else None),
       personality=sm['selfdriveState'].personality,
       prev_accel_constraint=prev_accel_constraint,
       jerk_factor=carrot.jerk_factor,

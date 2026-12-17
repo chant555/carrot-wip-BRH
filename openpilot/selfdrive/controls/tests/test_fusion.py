@@ -1,0 +1,35 @@
+from types import SimpleNamespace as NS
+import numpy as np
+import pytest
+from openpilot.selfdrive.controls.lib.longitudinal_model_lead import combine, gate
+
+def inputs():
+  return NS(status=True, radar=True, radarTrackId=1, modelProb=.8,dRel=12.,vLead=10.,aLeadK=0.,aLeadTau=1.), NS(x=[13.52],v=[10.],prob=.9,a=[0.,-1.,-1.,-1.,-1.,-1.])
+
+@pytest.mark.parametrize('key,value', [('modelProb',.5),('prob',.5),('x',[17.521]),('v',[13.01]),('a',[1]*5),('v',[]),('a',[np.nan]*6),('radar',False),('status',False),('radarTrackId',-1)])
+def test_reject(key,value):
+  l,m=inputs()
+  setattr(l if hasattr(l,key) else m,key,value)
+  assert gate(l,m)!='ok'
+
+@pytest.mark.parametrize('mode',range(5))
+@pytest.mark.parametrize('speed',[0.,11.,30.])
+def test_modes(mode,speed):
+  l,m=inputs()
+  m.v=[13.]
+  m.x=[17.52]
+  assert gate(l,m)=='ok'
+  t=np.arange(11.)
+  radar=np.column_stack((12+10*t,np.full(11,10.)))
+  obs=radar[:,0]+20.
+  new,d=combine(mode,l,m,radar,obs,speed,0.,1.,t,np.diff(t,prepend=0.),2.5,6.,-3.5)
+  assert np.array_equal(radar[:,0],12+10*t)
+  if mode==0:assert new is obs
+  else:
+    assert np.all(new<=obs) and new[0]==obs[0] and np.any(new<obs)
+    if mode in (2,4):
+      assert (d['w']==0 if speed==0 else d['w']==1 if speed==30 else 0<=d['w']<=1)
+      m.a=[0.]+[2.]*5
+      new,d=combine(mode,l,m,radar,obs,speed,0.,1.,t,np.diff(t,prepend=0.),2.5,6.,-3.5)
+      if speed==30:assert np.array_equal(obs,new)
+      if speed==0:assert new[-1]>obs[-1]

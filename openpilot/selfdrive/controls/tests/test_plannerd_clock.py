@@ -86,6 +86,7 @@ def run_planner_events(mocker, brand, configured_mode, radar_period_ms, *, stopp
     'config_realtime_process': mocker.Mock(),
     'cloudlog': mocker.Mock(),
     'RuntimeDiagnostics': RuntimeDiagnostics,
+    'SignalModelShadow': mocker.Mock(),
     'LongitudinalPlanner': mocker.Mock(return_value=planner),
     'LateralPlanner': mocker.Mock(),
     'FastRadarOverlay': mocker.Mock(return_value=fast_radar),
