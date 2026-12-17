@@ -14,9 +14,10 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
-# C4 local: the default internal slot keeps upstream's 'cd210' key, but this branch ships BRH
-# in models/driving_supercombo.onnx, so it is labelled BRH.
+# C4 local: this branch defaults the internal model to Scarab while keeping
+# upstream's 'cd210' key (BRH in models/driving_supercombo.onnx) as the fallback.
 INTERNAL = {'cd210': 'BRH', 'scarab': 'Scarab'}
+DEFAULT_INTERNAL = 'scarab'
 
 
 _LOCK = threading.RLock()
@@ -100,7 +101,7 @@ def internal_id(*, pending=False):
   else:
     boot = read_json(storage() / 'boot-selection.json')
     key = boot.get('internal') if boot.get('boot') == boot_id() else None
-  return key if isinstance(key, str) and key in INTERNAL else 'cd210'
+  return key if isinstance(key, str) and key in INTERNAL else DEFAULT_INTERNAL
 
 
 @synchronized

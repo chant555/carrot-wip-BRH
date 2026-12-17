@@ -7,8 +7,12 @@ from openpilot.common import big_model_catalog as catalog
 from openpilot.selfdrive.modeld import internal_model, cheddar_model, cheddar_runtime
 
 
-def test_internal_default_is_the_branch_brh_model():
-  # C4 local: the default internal slot ships BRH instead of upstream CD210.
+def test_internal_default_is_scarab_with_brh_fallback(monkeypatch, tmp_path):
+  # C4 local: this branch defaults to Scarab and keeps BRH in the 'cd210' fallback slot.
+  monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
+  assert catalog.DEFAULT_INTERNAL == 'scarab'
+  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id(pending=True) == 'scarab'
   assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'BRH'
   path = Path(__file__).parents[1] / 'models/driving_supercombo.onnx'
   with path.open('rb') as stream:
@@ -19,21 +23,24 @@ def test_internal_selection_is_independent_and_frozen(monkeypatch, tmp_path):
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
   catalog.freeze_boot()
-  catalog.select_internal('scarab')
+  catalog.select_internal('cd210')
   catalog.select('springbock')
   assert catalog.freeze_boot() == 'n16'
-  assert catalog.internal_id() == 'cd210'
+  assert catalog.internal_id() == 'scarab'
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'second')
   assert catalog.freeze_boot() == 'springbock'
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'cd210'
   catalog.select('light-speed-2')
-  assert catalog.internal_id(pending=True) == 'scarab'
+  assert catalog.internal_id(pending=True) == 'cd210'
   with pytest.raises(ValueError):
     catalog.select_internal('../model')
+  catalog.select_internal('scarab')
+  assert catalog.internal_id() == 'cd210'
+  monkeypatch.setattr(catalog, 'boot_id', lambda: 'third')
+  assert catalog.freeze_boot() == 'light-speed-2'
+  assert catalog.internal_id() == 'scarab'
   monkeypatch.setattr(cheddar_model, 'CheddarModelState', lambda w, h, path: (w, h, path))
   assert internal_model.load(1344, 760, None, enable_shadow=True) == (1344, 760, internal_model.ARTIFACT)
-  catalog.select_internal('cd210')
-  assert catalog.internal_id() == 'scarab'
   assert catalog.preferences()['selected'] == 'light-speed-2'
 
 
