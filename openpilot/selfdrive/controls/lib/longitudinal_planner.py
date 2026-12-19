@@ -10,6 +10,7 @@ from openpilot.common.constants import CV
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import DT_MDL
 from openpilot.selfdrive.modeld.constants import ModelConstants
+from openpilot.selfdrive.controls.lib.ego_prediction_fusion import EgoPredictionFusion
 from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, N
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
@@ -155,6 +156,7 @@ class LongitudinalPlanner:
     self.coasting_param_time = 1.0
     # Latch at planner start so a web edit cannot switch plans mid-drive.
     self.fusion_mode = read_lead_fusion_mode(self.params)
+    self.ego_fusion = EgoPredictionFusion() if self.fusion_mode in (5, 6) else None
     self.fusion_trial = None
     self.fusion_extra = 0.
     self.fusion_track = None
@@ -682,7 +684,8 @@ class LongitudinalPlanner:
     longitudinalPlan.longitudinalPlanSource = self.mpc.source
     longitudinalPlan.fcw = self.fcw
 
-    longitudinalPlan.aTarget = float(self.output_a_target)
+    longitudinalPlan.aTarget = (self.ego_fusion.update(sm, carrot, self, planning_trigger)
+                                if self.ego_fusion is not None else float(self.output_a_target))
     longitudinalPlan.aTargetBase = float(self.output_a_target_base)
     longitudinalPlan.leadPreviewSeconds = float(self.lead_preview)
     longitudinalPlan.leadPreviewActionTime = float(self.lead_preview_action_time)
