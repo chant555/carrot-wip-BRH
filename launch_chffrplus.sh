@@ -176,6 +176,17 @@ function show_agnos_update_failure {
   python3 "$DIR/openpilot/system/ui/text.py" "$message" || true
 }
 
+function restore_c4_hostname {
+  # Only devices explicitly opted in, and only the stock serial-based name.
+  [ -f /data/etc/carrot-c4-hostname ] || return 0
+  [ "$(tr -d '\000' </sys/firmware/devicetree/base/model)" = "comma mici" ] || return 0
+  local serial
+  serial="$(sed -n 's/.*androidboot.serialno=\([^ ]*\).*/\1/p' /proc/cmdline)"
+  [[ "$serial" =~ ^[a-zA-Z0-9]{1,54}$ ]] || return 0
+  [ "$(hostname)" = "comma-$serial" ] || return 0
+  sudo -n hostname "comma-c4-$serial"
+}
+
 function agnos_init {
   # TODO: move this to agnos
   sudo rm -f /data/etc/NetworkManager/system-connections/*.nmmeta
@@ -740,6 +751,7 @@ function launch {
 
   # hardware specific init
   if [ -f /AGNOS ]; then
+    restore_c4_hostname || echo "Could not restore C4 hostname"
     # The updater UI imports TiciLPA through HARDWARE before the full runtime
     # bootstrap. Its pure-Python serial dependency also works on the old OS.
     if ! run_startup_command ensure_python_package serial pyserial 1; then
