@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 import pytest
 import signal
@@ -34,7 +35,7 @@ class TestManager:
   def test_duplicate_procs(self):
     assert len(procs) == len(managed_processes), "Duplicate process names"
 
-  def test_driver_monitoring_setting_and_session_disable_stop_only_model(self):
+  def test_driver_monitoring_setting_stops_model_and_session_disable_keeps_it(self):
     CP = car.CarParams.new_message()
     params = Params()
     params.put_bool("IsDriverViewEnabled", False)
@@ -44,8 +45,9 @@ class TestManager:
     assert managed_processes["dmonitoringmodeld"].should_run(True, params, CP)
     assert managed_processes["dmonitoringd"].should_run(True, params, CP)
 
+    # The session marker pauses inference in-process: restarting the model mid-drive forks the manager (12-14 freeze).
     params.put_bool("DriverMonitoringSessionDisabled", True)
-    assert not managed_processes["dmonitoringmodeld"].should_run(True, params, CP)
+    assert managed_processes["dmonitoringmodeld"].should_run(True, params, CP)
     assert managed_processes["dmonitoringd"].should_run(True, params, CP)
     assert not managed_processes["dmonitoringmodeld"].should_run(False, params, CP)
     assert not managed_processes["dmonitoringd"].should_run(False, params, CP)
@@ -94,9 +96,9 @@ class TestManager:
     CP = car.CarParams.new_message()
     params = Params()
 
-    params.put("ClusterHud", "0")
+    params.put_int("ClusterHud", 0)
     assert process.should_run(False, params, CP)
-    params.put("ClusterHud", "1")
+    params.put_int("ClusterHud", 1)
     assert process.should_run(False, params, CP)
 
   def test_cluster_hud_allows_carrot_vision_processes(self):
@@ -106,14 +108,14 @@ class TestManager:
     params.put_bool("CarrotVisionEnabled", True)
     params.put_bool("CarrotVisionActive", False)
 
-    params.put("ClusterHud", "0")
+    params.put_int("ClusterHud", 0)
     assert not managed_processes["carrot_vision_encoderd"].should_run(False, params, CP)
     assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
     assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
     params.put_bool("CarrotVisionActive", True)
     assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
 
-    params.put("ClusterHud", "1")
+    params.put_int("ClusterHud", 1)
     assert managed_processes["carrot_cluster"].should_run(True, params, CP)
     assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
     assert managed_processes["carrot_vision_encoderd"].should_run(True, params, CP)
@@ -132,7 +134,7 @@ class TestManager:
     params = Params()
     params.put_bool("CarrotVisionEnabled", True)
     params.put_bool("CarrotVisionActive", True)
-    params.put("ClusterHud", "2")
+    params.put_int("ClusterHud", 2)
 
     assert not managed_processes["carrot_cluster"].should_run(True, params, CP)
     assert managed_processes["carrot_webrtcd"].should_run(True, params, CP)
@@ -151,7 +153,11 @@ class TestManager:
     for k in params.all_keys():
       default_value = params.get_default_value(k)
       if default_value is not None:
-        assert params.get(k) == default_value
+        if default_value == "":
+          # Params.get treats an empty value like a missing key. Verify the stored bytes.
+          assert Path(params.get_param_path(k)).read_bytes() == b""
+        else:
+          assert params.get(k) == default_value
     assert params.get("OpenpilotEnabledToggle")
     assert params.get("RouteCount") == 0
 
