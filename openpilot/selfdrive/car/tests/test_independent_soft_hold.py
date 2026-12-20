@@ -10,6 +10,7 @@ from opendbc.car.hyundai.values import CAR
 
 def setup_hold():
   h = VCruiseCarrot.__new__(VCruiseCarrot)
+  h.nRoadLimitSpeed = 30
   h.CP = NS(carFingerprint=CAR.HYUNDAI_IONIQ_5_PE, openpilotLongitudinalControl=True, pcmCruise=False)
   h.autoCruiseControl = 1
   h.autoCruiseControl_cancel_timer = 0
