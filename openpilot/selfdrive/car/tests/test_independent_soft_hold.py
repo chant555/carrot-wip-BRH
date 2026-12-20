@@ -11,6 +11,7 @@ from opendbc.car.hyundai.values import CAR
 def setup_hold():
   h = VCruiseCarrot.__new__(VCruiseCarrot)
   h.nRoadLimitSpeed = 30
+  h._carrot_cruise_mode = 0
   h.CP = NS(carFingerprint=CAR.HYUNDAI_IONIQ_5_PE, openpilotLongitudinalControl=True, pcmCruise=False)
   h.autoCruiseControl = 1
   h.autoCruiseControl_cancel_timer = 0
@@ -351,16 +352,20 @@ def test_automatic_cruise_keeps_upstream_twenty_second_timer_independent_of_spee
 
 @pytest.mark.parametrize('ready', [False, True])
 @pytest.mark.parametrize('direction', [0, 1, 2])
-def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, direction):
-  state = car.CarState(independentSoftHoldReady=ready, autoTurnSignalDirection=direction,
+@pytest.mark.parametrize('parallax_state', [0, 1, 2])
+def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, direction, parallax_state):
+  state = car.CarState(independentSoftHoldReady=ready, autoTurnSignalDirection=direction, parallaxAutoState=parallax_state,
                        tbtRightRearBlocked=True, laneLineInfoMonoTime=123456789)
   with car.CarState.from_bytes(state.to_bytes()) as decoded:
     assert decoded.independentSoftHoldReady == ready
+    assert decoded.parallaxAutoState == parallax_state
     assert decoded.autoTurnSignalDirection == direction
     assert decoded.tbtRightRearBlocked
     assert decoded.laneLineInfoMonoTime == 123456789
-  # Upstream owns @112 (laneLineInfoMonoTime) since 7e88bb72, @113..@119 since 2026-11-16, @120..@132 since 2026-11-27 and @133..@141 since 2026-12-10 and @142..@147 since 2026-12-16; the user field moved to @149 after upstream claimed @148.
-  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 149
+  # The previous @149 Bool stays at bit 1827 even after upstream added its @149 UInt8.
+  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 150
+  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.slot.offset == 1827
+  assert car.CarState.schema.fields['parallaxAutoState'].proto.ordinal.explicit == 149
   assert car.CarState.schema.fields['laneLineInfoMonoTime'].proto.ordinal.explicit == 112
   assert car.CarState.schema.fields['autoTurnSignalDirection'].proto.ordinal.explicit == 105
 
