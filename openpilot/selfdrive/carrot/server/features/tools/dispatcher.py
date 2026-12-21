@@ -34,7 +34,8 @@ from openpilot.system.hardware import HARDWARE
 from ...config import PARAMS_BACKUP_PATH
 from ...services.auto_update import clear_recovered_git_ref_error
 from ...services.git_config import (
-  GitConfigError, fetch_all_commands, fetch_branch_commands, prepare_git_pull, repair_git_config, shallow_remote_refs,
+  GitConfigError, fetch_all_commands, fetch_branch_commands, prepare_git_pull, repair_git_config,
+  reset_branches, reset_fetch_commands, shallow_remote_refs, sync_commands, verify_reset_target,
 )
 from ...services.git_state import did_git_pull_update, write_git_pull_time
 from ...services.git_status import clear_git_status_cache
@@ -50,17 +51,34 @@ GIT_UPDATE_DISPLAY_LIMIT = 3
 
 def _follow_checked_out_branch_sync(repo_dir: str) -> str:
   """Make updated target the branch just checked out instead of restoring the previous one."""
-  proc = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, capture_output=True, text=True)
+  proc = subprocess.run(["git", "branch", "--show-current"], cwd=repo_dir, capture_output=True, text=True, timeout=10, **child_lock_kwargs())
   branch = proc.stdout.strip() if proc.returncode == 0 else ""
   if not branch or not HAS_PARAMS:
     return ""
-  Params().put("UpdaterTargetBranch", branch)
+  if Params().put("UpdaterTargetBranch", branch) is False:
+    raise RuntimeError("Could not store updater target")
   # A finalized update for the previous target would replace this checkout on the next boot.
   try:
     os.remove(os.path.join(os.environ.get("STAGING_ROOT", "/data/safe_staging"), "finalized", ".overlay_consistent"))
   except FileNotFoundError:
     pass
   return branch
+
+
+def _finish_reset(repo_dir: str, branch: str, tip: str) -> str:
+  """A checkout without a matching updater target must not trigger a reboot prompt."""
+  clear_git_status_cache()
+  try:
+    for ref in ("HEAD", "@{upstream}"):
+      proc = subprocess.run(["git", "rev-parse", "--verify", ref], cwd=repo_dir, capture_output=True, text=True,
+                            timeout=10, **child_lock_kwargs())
+      if proc.returncode or proc.stdout.strip() != tip:
+        return "Files restored, but the selected revision or upstream does not match. Check the branch before rebooting."
+    if _follow_checked_out_branch_sync(repo_dir) != branch:
+      return "Files restored, but the updater target could not be confirmed. Check the branch before rebooting."
+  except Exception as exc:
+    return f"Files restored, but updater synchronization failed. Check the branch before rebooting. {exc}"
+  return ""
 
 
 def capture_tmux_log_sync() -> Tuple[int, str]:
@@ -310,7 +328,9 @@ async def _repair_git_job(job: dict[str, Any], repo_dir: str, **kwargs: Any) -> 
 
 
 def _needs_repo_lock(action: str, body: dict) -> bool:
-  return (action.startswith("git_") and action != "git_log") or action == "rebuild_all" or (
+  if action == "git_reset_repo_fetch" and not body.get("branch"):
+    return False  # Legacy list request.
+  return (action.startswith("git_") and action not in ("git_log", "git_reset_repo_preview")) or action == "rebuild_all" or (
     action == "shell_cmd" and str(body.get("cmd") or "").strip().startswith("git ")
   )
 
@@ -346,6 +366,21 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
       if rc_config:
         jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc_config))
         return
+      rc_before, before_out = await jobs.capture_exec(["git", "rev-parse", "--verify", "HEAD"], cwd=repo_dir, timeout=10)
+      before_head = before_out.strip()
+      if rc_before != 0:
+        jobs.append(job, before_out + "\n")
+        jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc_before))
+        return
+      if before_head != target_head:
+        # An upstream behind the device is already up to date. Stop before reset on divergence or a failed check.
+        rc, detail = await jobs.capture_exec(["git", "merge-base", "--is-ancestor", before_head, target_head], cwd=repo_dir, timeout=30)
+        if rc == 1:
+          rc, detail = await jobs.capture_exec(["git", "merge-base", "--is-ancestor", target_head, before_head], cwd=repo_dir, timeout=30)
+        if rc != 0:
+          jobs.append(job, (detail or "Cannot fast-forward to the selected update. Files left untouched.") + "\n")
+          jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc))
+          return
       jobs.progress(job, message="git reset --hard", current=1, total=2)
       jobs.append(job, "$ git reset --hard\n")
       rc_reset = await jobs.stream_exec(job, ["git", "reset", "--hard"], cwd=repo_dir, timeout=120)
@@ -353,8 +388,6 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
         jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc_reset))
         return
 
-      rc_before, before_out = await jobs.capture_exec(["git", "rev-parse", "HEAD"], cwd=repo_dir, timeout=10)
-      before_head = before_out.strip() if rc_before == 0 else ""
       jobs.append(job, "\n$ git pull\n")
       jobs.progress(job, message="git pull", current=2, total=2)
       rc = await jobs.stream_exec(job, ["git", "merge", "--ff-only", target_head], cwd=repo_dir, timeout=180)
@@ -371,25 +404,18 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
       return
 
     if action == "git_sync":
-      jobs.progress(job, message="delete local branches", current=1, total=2)
-      rc1 = await jobs.stream_exec(
-        job,
-        ["bash", "-lc", "git branch | grep -v '^\\*' | xargs -r git branch -D"],
-        cwd=repo_dir,
-        timeout=120,
-      )
-      if rc1 != 0:
-        jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc1))
-        return
-
-      jobs.progress(job, message="fetch --all --prune", current=2, total=2)
-      rc2 = await _stream_git_steps(job, repo_dir, fetch_all_commands(repo_dir, ["git", "fetch", "--all", "--prune"]), timeout=180)
-      jobs.finish(job, ok=rc2 == 0, result=jobs.result_from_log(job, rc2, summary_key="git_result_sync_done"))
+      jobs.progress(job, message="fetch --all --prune, then clean local branches", current=0, total=1)
+      rc = await _stream_git_steps(job, repo_dir, sync_commands(repo_dir), timeout=180)
+      clear_git_status_cache()
+      jobs.finish(job, ok=rc == 0, result=jobs.result_from_log(job, rc, summary_key="git_result_sync_done" if rc == 0 else None))
       return
 
     if action == "git_reset":
       mode = (body.get("mode") or "hard").strip()
       target = (body.get("target") or "HEAD").strip()
+      local_restore = mode == "local" and target == "HEAD"
+      if local_restore:
+        mode = "hard"
       if mode not in ("hard", "soft", "mixed"):
         jobs.finish(
           job,
@@ -400,7 +426,7 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
         )
         return
 
-      if not await _repair_git_job(job, repo_dir):
+      if not local_restore and not await _repair_git_job(job, repo_dir):
         return
       jobs.progress(job, message=f"git reset --{mode} {target}", current=1, total=1)
       rc = await jobs.stream_exec(job, ["git", "reset", f"--{mode}", target], cwd=repo_dir, timeout=120)
@@ -487,7 +513,7 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
           return
       rc = await jobs.stream_exec(job, ["bash", "-lc", script], cwd=repo_dir, timeout=180)
       if rc == 0:
-        target = _follow_checked_out_branch_sync(repo_dir)
+        target = await run_locked_thread(_follow_checked_out_branch_sync, repo_dir)
         if target:
           jobs.append(job, f"\nUpdaterTargetBranch={target}\n")
       jobs.finish(job, ok=rc == 0, result=jobs.result_from_log(job, rc, summary_key="git_result_checkout_done", summary_vars={"branch": summary_branch}))
@@ -629,106 +655,25 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
       jobs.finish(job, ok=rc == 0, result=result)
       return
 
-    if action == "git_reset_repo_fetch":
-      url = "https://github.com/ajouatom/openpilot.git"
-      # Phase 0: clear stale git locks so the remote/config/fetch steps below
-      # aren't blocked by a leftover *.lock from a crashed git process.
-      await jobs.capture_exec(["find", ".git", "-type", "f", "-name", "*.lock", "-delete"], cwd=repo_dir, timeout=10)
-      # Phase 1: ensure origin points to the correct URL and tracks every
-      # branch. Installations migrated from comma may still have a narrow
-      # release-tizi-staging fetch refspec, which does not exist on this
-      # remote and makes even a plain `git fetch origin` fail.
-      jobs.progress(job, message="configuring origin remote", current=1, total=4)
-
-      rc_set, _ = await jobs.capture_exec(
-        ["git", "remote", "set-url", "origin", url], cwd=repo_dir, timeout=15
-      )
-      if rc_set != 0:
-        jobs.append(job, "origin not found, adding new remote\n")
-        await jobs.capture_exec(["git", "remote", "remove", "origin"], cwd=repo_dir, timeout=10)
-        rc_add, out_add = await jobs.capture_exec(
-          ["git", "remote", "add", "origin", url], cwd=repo_dir, timeout=15
-        )
-        if rc_add != 0:
-          jobs.append(job, f"failed to add origin: {out_add}\n")
-          jobs.finish(job, ok=False, result={"ok": False, "error": f"failed to configure remote: {out_add}"})
+    if action in ("git_reset_repo_preview", "git_reset_repo_fetch"):
+      branch = str(body.get("branch") or "").strip()
+      if action == "git_reset_repo_fetch" and branch:
+        jobs.progress(job, message="Fetching selected recovery branch", current=0, total=1)
+        rc = await _stream_git_steps(job, repo_dir, reset_fetch_commands(repo_dir, branch), timeout=300)
+        clear_git_status_cache()
+        if rc:
+          jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc))
           return
-      jobs.append(job, f"origin → {url}\n")
-
-      rc_branches, out_branches = await jobs.capture_exec(
-        ["git", "remote", "set-branches", "origin", "*"], cwd=repo_dir, timeout=15
-      )
-      if rc_branches != 0:
-        jobs.append(job, f"failed to configure origin branches: {out_branches}\n")
-        jobs.finish(job, ok=False, result={"ok": False, "error": f"failed to configure origin branches: {out_branches}"})
-        return
-      jobs.append(job, "origin branches: *\n")
-
-      # Phase 2: remove ALL other remotes (so only origin remains)
-      jobs.progress(job, message="cleaning other remotes", current=2, total=4)
-      rc_remotes, out_remotes = await jobs.capture_exec(
-        ["git", "remote"], cwd=repo_dir, timeout=10
-      )
-      for remote_name in (out_remotes or "").splitlines():
-        remote_name = remote_name.strip()
-        if remote_name and remote_name != "origin":
-          jobs.append(job, f"removing remote: {remote_name}\n")
-          await jobs.capture_exec(
-            ["git", "remote", "remove", remote_name], cwd=repo_dir, timeout=10
-          )
-
-      # Phase 3: fetch from origin only.
-      # First clear remote-tracking refs + repack so a corrupt/broken ref
-      # ("unable to update local ref", "cannot lock ref ... reference broken"
-      # from a power-loss mid-fetch) can't block the fetch — git rebuilds
-      # origin/* fresh. --force allows non-fast-forward ref updates.
-      jobs.progress(job, message="git fetch origin --prune --force", current=3, total=4)
-      await jobs.capture_exec(["git", "pack-refs", "--all"], cwd=repo_dir, timeout=20)
-      await jobs.capture_exec(["rm", "-rf", ".git/refs/remotes/origin"], cwd=repo_dir, timeout=10)
-      rc_fetch = await _stream_git_steps(
-        job, repo_dir, fetch_all_commands(repo_dir, ["git", "fetch", "origin", "--prune", "--force"]), timeout=300
-      )
-      if rc_fetch != 0:
-        jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc_fetch))
-        return
-
-      # Phase 4: list remote branches (origin/* only)
-      jobs.progress(job, message="listing branches", current=4, total=4)
-      rc_br, out_br = await jobs.capture_exec(
-        ["git", "branch", "-r"], cwd=repo_dir, timeout=15
-      )
-      listed = await run_locked_thread(shallow_remote_refs, repo_dir)  # shallow: list from the server, foreign refs are not fetched
-      if listed is not None:
-        if listed[0] != 0:
-          jobs.append(job, listed[1] + "\n")
-          jobs.finish(job, ok=False, result=jobs.result_from_log(job, listed[0]))
-          return
-        out_br = listed[1]
-      branches = []
-      for line in (out_br or "").splitlines():
-        line = line.strip()
-        if not line or "->" in line:
-          continue
-        if not line.startswith("origin/"):
-          continue
-        branches.append(line.split("/", 1)[1])
-      branches = sorted(set(branches))
-      jobs.append(job, f"found {len(branches)} branches\n")
-
-      result = {"ok": True, "branches": branches, "out": (job.get("log") or "").strip(), "summary_key": "git_result_reset_repo_fetch_done", "summary_vars": {"count": len(branches)}}
-      jobs.finish(job, ok=True, result=result)
+      result = await run_locked_thread(reset_branches, repo_dir)
+      jobs.finish(job, ok=result["ok"], result=result)
       return
 
     if action == "git_reset_repo_checkout":
       branch = str(body.get("branch") or "").strip()
-      if not branch:
-        jobs.finish(job, ok=False, result={"ok": False, "error": "missing branch"}, error="missing branch")
-        return
-
-      # Shallow clone: origin/<branch> may be missing or stale (foreign branches are not fetched); refresh it first.
-      rc_one = await _stream_git_steps(job, repo_dir, fetch_branch_commands(repo_dir, "origin", branch, refresh=True), timeout=180)
-      if rc_one != 0:
-        jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc_one))
+      try:
+        tip = await run_locked_thread(verify_reset_target, repo_dir, branch)
+      except GitConfigError as exc:
+        jobs.finish(job, ok=False, result={"ok": False, "error": str(exc)})
         return
 
       # The guarded preflight handles abandoned index.lock. Abort any
@@ -743,8 +688,9 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
         ("git revert --abort", ["git", "revert", "--abort"], True),
         ("git am --abort", ["git", "am", "--abort"], True),
         ("git bisect reset", ["git", "bisect", "reset"], True),
-        (f"git checkout -f -B {branch} origin/{branch}", ["git", "checkout", "-f", "-B", branch, f"origin/{branch}"], False),
-        (f"git reset --hard origin/{branch}", ["git", "reset", "--hard", f"origin/{branch}"], False),
+        (f"git checkout -f -B {branch} {tip}", ["git", "checkout", "-f", "-B", branch, tip], False),
+        (f"git reset --hard {tip}", ["git", "reset", "--hard", tip], False),
+        ("set recovery upstream", ["git", "branch", "--set-upstream-to=origin/" + branch, branch], False),
         ("git clean -xfd", ["git", "clean", "-xfd"], False),
       ]
       for i, (msg, cmd, allow_fail) in enumerate(steps):
@@ -754,6 +700,10 @@ async def _run_tool_job(job: Dict[str, Any]) -> None:
           jobs.finish(job, ok=False, result=jobs.result_from_log(job, rc))
           return
 
+      error = await run_locked_thread(_finish_reset, repo_dir, branch, tip)
+      if error:
+        jobs.finish(job, ok=False, result={"ok": False, "error": error})
+        return
       jobs.finish(job, ok=True, result=jobs.result_from_log(job, 0, summary_key="git_result_reset_repo_checkout_done", summary_vars={"branch": branch}))
       return
 
@@ -999,23 +949,24 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
       return web.json_response(payload)
 
     if action == "git_sync":
-      rc1, out1 = run(["bash", "-lc", "git branch | grep -v '^\\*' | xargs -r git branch -D"], cwd=REPO_DIR)
-      if rc1 != 0:
-        return web.json_response({"ok": False, "rc": rc1, "out": out1})
-
-      rc2, out2 = _run_git_steps(run, REPO_DIR, fetch_all_commands(REPO_DIR, ["git", "fetch", "--all", "--prune"]))
-      out = (out1 + "\n\n" + out2).strip()
-      return web.json_response({"ok": rc2 == 0, "rc": rc2, "out": out, "summary_key": "git_result_sync_done", "empty_output": not out})
+      rc, out = _run_git_steps(run, REPO_DIR, sync_commands(REPO_DIR))
+      clear_git_status_cache()
+      return web.json_response({"ok": rc == 0, "rc": rc, "out": out, "summary_key": "git_result_sync_done" if rc == 0 else None, "empty_output": not out})
 
     if action == "git_reset":
       mode = (body.get("mode") or "hard").strip()
       target = (body.get("target") or "HEAD").strip()
+      local_restore = mode == "local" and target == "HEAD"
+      if local_restore:
+        mode = "hard"
       if mode not in ("hard", "soft", "mixed"):
         return web.json_response({"ok": False, "error": "bad mode"}, status=400)
-      rc_config, out_config = await run_locked_thread(repair_git_config, REPO_DIR)
-      clear_git_status_cache()
-      if rc_config != 0:
-        return web.json_response({"ok": False, "rc": rc_config, "out": out_config})
+      out_config = ""
+      if not local_restore:
+        rc_config, out_config = await run_locked_thread(repair_git_config, REPO_DIR)
+        clear_git_status_cache()
+        if rc_config != 0:
+          return web.json_response({"ok": False, "rc": rc_config, "out": out_config})
       rc, out = run(["git", "reset", f"--{mode}", target], cwd=REPO_DIR)
       clear_git_status_cache()
       out = (out_config + "\n" + out).strip()
@@ -1094,7 +1045,7 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
             )
             rc, out = rc2, out2
         if rc == 0:
-          _follow_checked_out_branch_sync(REPO_DIR)
+          await run_locked_thread(_follow_checked_out_branch_sync, REPO_DIR)
         return web.json_response({"ok": rc == 0, "rc": rc, "out": out, "summary_key": "git_result_checkout_done", "summary_vars": {"branch": summary_branch}, "empty_output": not out})
       except Exception as e:
         return web.json_response({"ok": False, "error": str(e)}, status=500)
@@ -1188,67 +1139,21 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
         commits.append({"hash": parts[0], "message": parts[1] if len(parts) > 1 else ""})
       return web.json_response({"ok": rc == 0, "commits": commits, "current_commit": current_commit, "out": out, "summary_key": "git_result_log_done", "summary_vars": {"count": len(commits)}})
 
-    if action == "git_reset_repo_fetch":
-      url = "https://github.com/ajouatom/openpilot.git"
-      out_all = ""
-
-      # clear stale git locks so the remote/config/fetch steps aren't blocked
-      run(["find", ".git", "-type", "f", "-name", "*.lock", "-delete"], cwd=REPO_DIR)
-      rc_set, out_set = run(["git", "remote", "set-url", "origin", url], cwd=REPO_DIR)
-      if rc_set != 0:
-        run(["git", "remote", "remove", "origin"], cwd=REPO_DIR)
-        rc_add, out_add = run(["git", "remote", "add", "origin", url], cwd=REPO_DIR)
-        out_all += f"> git remote add origin {url}\n{out_add}\n\n"
-        if rc_add != 0:
-          return web.json_response({"ok": False, "error": f"failed to configure remote: {out_add}"})
-      else:
-        out_all += f"> git remote set-url origin {url}\n{out_set}\n\n"
-
-      rc_branches, out_branches = run(["git", "remote", "set-branches", "origin", "*"], cwd=REPO_DIR)
-      out_all += f"> git remote set-branches origin '*'\n{out_branches}\n\n"
-      if rc_branches != 0:
-        return web.json_response({"ok": False, "rc": rc_branches, "out": out_all.strip()})
-
-      rc_rem, out_rem = run(["git", "remote"], cwd=REPO_DIR)
-      for rname in (out_rem or "").splitlines():
-        rname = rname.strip()
-        if rname and rname != "origin":
-          run(["git", "remote", "remove", rname], cwd=REPO_DIR)
-          out_all += f"> removed remote: {rname}\n"
-
-      # clear remote-tracking refs + repack so a corrupt/broken ref can't block
-      # the fetch (git rebuilds origin/* fresh); --force allows non-ff updates
-      run(["git", "pack-refs", "--all"], cwd=REPO_DIR)
-      run(["rm", "-rf", ".git/refs/remotes/origin"], cwd=REPO_DIR)
-      rc_fetch, out_fetch = _run_git_steps(run, REPO_DIR, fetch_all_commands(REPO_DIR, ["git", "fetch", "origin", "--prune", "--force"]))
-      out_all += f"> git fetch origin --prune --force\n{out_fetch}\n\n"
-      if rc_fetch != 0:
-        return web.json_response({"ok": False, "rc": rc_fetch, "out": out_all.strip()})
-
-      rc_br, out_br = run(["git", "branch", "-r"], cwd=REPO_DIR)
-      listed = shallow_remote_refs(REPO_DIR)  # shallow: list from the server, foreign refs are not fetched
-      if listed is not None:
-        if listed[0] != 0:
-          return web.json_response({"ok": False, "rc": listed[0], "out": (out_all + listed[1]).strip()})
-        out_br = listed[1]
-      branches = []
-      for line in (out_br or "").splitlines():
-        line = line.strip()
-        if not line or "->" in line:
-          continue
-        if not line.startswith("origin/"):
-          continue
-        branches.append(line.split("/", 1)[1])
-      branches = sorted(set(branches))
-      return web.json_response({"ok": True, "branches": branches, "out": out_all.strip(), "summary_key": "git_result_reset_repo_fetch_done", "summary_vars": {"count": len(branches)}, "empty_output": not out_all.strip()})
+    if action in ("git_reset_repo_preview", "git_reset_repo_fetch"):
+      branch = str(body.get("branch") or "").strip()
+      if action == "git_reset_repo_fetch" and branch:
+        rc, out = _run_git_steps(run, REPO_DIR, reset_fetch_commands(REPO_DIR, branch))
+        clear_git_status_cache()
+        if rc:
+          return web.json_response({"ok": False, "rc": rc, "out": out})
+      return web.json_response(await run_locked_thread(reset_branches, REPO_DIR))
 
     if action == "git_reset_repo_checkout":
       branch = str(body.get("branch") or "").strip()
-      if not branch:
-        return web.json_response({"ok": False, "error": "missing branch"}, status=400)
-      rc_one, out_one = _run_git_steps(run, REPO_DIR, fetch_branch_commands(REPO_DIR, "origin", branch, refresh=True))
-      if rc_one != 0:  # shallow: origin/<branch> may be missing or stale, refreshed above
-        return web.json_response({"ok": False, "rc": rc_one, "out": out_one})
+      try:
+        tip = await run_locked_thread(verify_reset_target, REPO_DIR, branch)
+      except GitConfigError as exc:
+        return web.json_response({"ok": False, "error": str(exc)})
       # Robust factory reset (see job path above): clear stuck lock + abort any
       # in-progress op, then force the branch to the remote. (cmd, allow_fail)
       commands = [
@@ -1258,8 +1163,9 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
         (["git", "revert", "--abort"], True),
         (["git", "am", "--abort"], True),
         (["git", "bisect", "reset"], True),
-        (["git", "checkout", "-f", "-B", branch, f"origin/{branch}"], False),
-        (["git", "reset", "--hard", f"origin/{branch}"], False),
+        (["git", "checkout", "-f", "-B", branch, tip], False),
+        (["git", "reset", "--hard", tip], False),
+        (["git", "branch", "--set-upstream-to=origin/" + branch, branch], False),
         (["git", "clean", "-xfd"], False),
       ]
       out_all = ""
@@ -1268,6 +1174,9 @@ async def _dispatch_sync(request: web.Request, body: Dict[str, Any]) -> web.Resp
         out_all += f"> {' '.join(c)}\n{out}\n\n"
         if rc != 0 and not allow_fail:
           return web.json_response({"ok": False, "rc": rc, "out": out_all.strip()})
+      error = await run_locked_thread(_finish_reset, REPO_DIR, branch, tip)
+      if error:
+        return web.json_response({"ok": False, "error": error})
       return web.json_response({"ok": True, "out": out_all.strip(), "summary_key": "git_result_reset_repo_checkout_done", "summary_vars": {"branch": branch}, "empty_output": not out_all.strip()})
 
     if action == "delete_all_videos":

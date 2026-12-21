@@ -96,22 +96,26 @@ def preferences():
   return {'selected': value.get('selected') if isinstance(value.get('selected'), str) and value['selected'] in models else DEFAULT}
 
 
+def internal_preference():
+  """None follows the branch, even when its current default matches a manual choice."""
+  key = read_json(storage() / 'internal-selection.json').get('selected')
+  return key if isinstance(key, str) and key in INTERNAL else None
+
+
 def internal_id(*, pending=False):
   if pending:
-    # Keep an explicit selection across branch changes.
-    key = read_json(storage() / 'internal-selection.json').get('selected')
-    fallback = DEFAULT_INTERNAL
-  else:
-    # Missing/corrupt state for this boot keeps the always-shipped BRH, so a
-    # model failure can never go unrecorded and be retried on every restart.
-    boot = read_json(storage() / 'boot-selection.json')
-    key = boot.get('internal') if boot.get('boot') == boot_id() else None
-    fallback = 'cd210'
-  return key if isinstance(key, str) and key in INTERNAL else fallback
+    return internal_preference() or DEFAULT_INTERNAL
+  # Never retry a failed model during the same boot. The cd210 slot contains BRH.
+  boot = read_json(storage() / 'boot-selection.json')
+  key = boot.get('internal') if boot.get('boot') == boot_id() else None
+  return key if isinstance(key, str) and key in INTERNAL else 'cd210'
 
 
 @synchronized
 def select_internal(key):
+  if key == 'branch-default':
+    atomic_json(storage() / 'internal-selection.json', {})
+    return
   if not isinstance(key, str) or key not in INTERNAL:
     raise ValueError('unknown internal model')
   atomic_json(storage() / 'internal-selection.json', {'selected': key})

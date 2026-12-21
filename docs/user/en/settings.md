@@ -87,6 +87,17 @@ The information box stays vertically below the existing setting box in both port
 
 Validated published guides are generated against the current setting code's defaults, ranges, and options. If a short catalog description and the detailed guide differ, diagnose the issue together with the current branch's setting code.
 
+### Selecting a model and restoring files in Carrot Web
+
+Park safely before opening **Tools** in [Carrot Web](carrot-web.md).
+
+- **Change model → Internal model → Use branch default** clears the fixed internal choice. Starting with the next boot, `carrot-wip-brh` uses BRH, `carrot-wip-SCR` uses Scarab and `carrot-wip-Kmod` uses K-model Nav. Choosing a model by name pins it across branch changes. The current boot and the external model selection stay unchanged.
+- **Change model** — If the message says the selection was saved and the status is being checked again, wait for the refresh. Check the current and next-boot models before selecting again. Saving a selection does not immediately switch the running model.
+- **Git Pull** stops before resetting files if the local and remote histories have diverged. A successful pull can discard uncommitted changes even when the device is already up to date.
+- **Git Sync** keeps local branches if the remote refresh fails. **After a successful refresh, it force-deletes local branches except the current branch and those in use by other worktrees.** You may lose unpushed commits.
+- **Git Reset → Restore current files offline** works without internet access if you can reach Carrot Web and the device still has the original files for the current commit. The installed version stays the same. Confirming the restore can discard uncommitted changes and delete files that block restoration.
+- **Reset Repo** lists only the three operating branches above that are available on `chant555/carrot-wip-BRH`, with the current one first. Recovery also sets the automatic update target. If synchronization fails, check that target before rebooting. You can cancel before the final confirmation without changing the repository. After confirmation, local changes may be lost. Losing the connection does not undo completed steps.
+
 ## Reading values and defaults
 
 Each entry in `carrot_settings.json` contains:
