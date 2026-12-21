@@ -162,6 +162,53 @@ def _remote_heads(repo_dir: str, remote: str, *patterns: str) -> dict[str, str]:
   return heads
 
 
+RESET_REMOTE = "https://github.com/chant555/carrot-wip-BRH.git"
+RESET_BRANCHES = ("carrot-wip-brh", "carrot-wip-SCR", "carrot-wip-Kmod")
+
+
+def reset_branches(repo_dir: str) -> dict:
+  """Read-only preview. Never offer a topic branch as a device recovery target."""
+  try:
+    heads = _remote_heads(repo_dir, RESET_REMOTE)
+    current = _git(repo_dir, "branch", "--show-current")
+    branches = sorted((b for b in RESET_BRANCHES if b in heads), key=lambda name: name != current)
+  except (GitConfigError, ValueError) as exc:
+    return {"ok": False, "error": str(exc)}
+  return {"ok": True, "branches": branches, "summary_key": "git_result_reset_repo_fetch_done", "summary_vars": {"count": len(branches)}}
+
+
+def reset_fetch_commands(repo_dir: str, branch: str) -> Iterator[list[str]]:
+  """Download the selected tip before changing origin. Preserve unrelated remotes and active locks."""
+  if branch not in RESET_BRANCHES:
+    raise GitConfigError("Unsupported recovery branch")
+  source = f"refs/heads/{branch}"
+  tip = _remote_heads(repo_dir, RESET_REMOTE, source).get(branch)
+  if not tip:
+    raise GitConfigError("Selected recovery branch no longer exists")
+  present = not _git(repo_dir, "cat-file", "--batch-check", stdin=tip + "\n").endswith(" missing")
+  if not present:
+    depth = ["--depth=1"] if _is_shallow(repo_dir) else []
+    yield ["git", "fetch", "--no-write-fetch-head", "--no-tags", *depth, RESET_REMOTE, source]
+  _git(repo_dir, "cat-file", "-e", tip + "^{commit}")
+  if "origin" in _git(repo_dir, "remote").splitlines():
+    yield ["git", "remote", "set-url", "origin", RESET_REMOTE]
+  else:
+    yield ["git", "remote", "add", "origin", RESET_REMOTE]
+  yield ["git", "remote", "set-branches", "origin", "*"]
+  yield ["git", "update-ref", f"refs/remotes/origin/{branch}", tip]
+
+
+def verify_reset_target(repo_dir: str, branch: str) -> str:
+  if branch not in RESET_BRANCHES:
+    raise GitConfigError("Unsupported recovery branch")
+  if _git(repo_dir, "config", "--get", "remote.origin.url") != RESET_REMOTE:
+    raise GitConfigError("Recovery repository changed. Select the branch again.")
+  tip = _remote_heads(repo_dir, RESET_REMOTE, f"refs/heads/{branch}").get(branch)
+  if not tip or _git(repo_dir, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}") != tip:
+    raise GitConfigError("Recovery target changed. Select the branch again.")
+  return tip
+
+
 def fetch_all_commands(repo_dir: str, command: list[str]) -> Iterator[list[str]]:
   """Yield the git command(s) replacing `command`, a fetch of every branch of `--all` or the named remotes.
 
@@ -197,6 +244,27 @@ def fetch_all_commands(repo_dir: str, command: list[str]) -> Iterator[list[str]]
       yield ["git", "remote", "prune", remote]
 
 
+def sync_commands(repo_dir: str) -> Iterator[list[str]]:
+  """Both dispatchers stop on failure. Never start cleanup until every remote step succeeds."""
+  if not _git(repo_dir, "remote"):
+    raise GitConfigError("No remote configured. Local branches kept.")
+  yield from fetch_all_commands(repo_dir, ["git", "fetch", "--all", "--prune"])
+  current = _git(repo_dir, "symbolic-ref", "--quiet", "HEAD")
+  refs = _git(repo_dir, "for-each-ref", "--format=%(refname)", "refs/heads").splitlines()
+  if current not in refs:
+    raise GitConfigError("Current branch not found. Local branches kept.")
+  # Use exact ref names, not the decorated, potentially quoted output of git branch.
+  checked_out = {line.removeprefix("branch ") for line in _git(repo_dir, "worktree", "list", "--porcelain").splitlines() if line.startswith("branch ")}
+  others = [ref.removeprefix("refs/heads/") for ref in refs if ref != current and ref not in checked_out]
+  for name in others:
+    # Keep locally unique tips reachable even if the remote has been rewritten.
+    tip = _git(repo_dir, "rev-parse", "--verify", f"refs/heads/{name}")
+    if not _git(repo_dir, "for-each-ref", "--count=1", "--format=%(refname)", "--contains", tip, "refs/remotes"):
+      yield ["git", "update-ref", f"refs/carrot/sync/{tip}/{name}", tip]
+  if others:
+    yield ["git", "branch", "-D", "--", *others]
+
+
 def shallow_remote_refs(repo_dir: str) -> tuple[int, str] | None:
   """Shallow clone: (rc, output) listing every head of every remote from ls-remote, formatted like
   `for-each-ref --format=%(refname:short) refs/remotes` ("origin/<name>"), so the branch list downloads nothing.
@@ -215,6 +283,16 @@ def fetch_branch_commands(repo_dir: str, remote: str, name: str, *, refresh: boo
   for the repo reset that forces <remote>/<name>, fetches anyway), when
   <remote>/<name> is already current or when the remote lacks the branch. Raises GitConfigError when Git cannot be queried.
   """
+  # A single-branch install can fetch a remote tip yet fail switch --track:
+  # Git must also know how that remote ref maps back to the local tracking ref.
+  if name in RESET_BRANCHES and remote == "origin":
+    specs = _git(repo_dir, "config", "--get-all", "remote.origin.fetch").splitlines()
+    if specs and all(spec.removeprefix("+").startswith("refs/heads/") and "*" not in spec for spec in specs):
+      mapping = f"refs/heads/{name}:refs/remotes/origin/{name}"
+      if mapping not in [spec.removeprefix("+") for spec in specs] and name in _remote_heads(repo_dir, remote, f"refs/heads/{name}"):
+        yield ["git", "remote", "set-branches", "--add", remote, name]
+        if not _is_shallow(repo_dir):
+          yield ["git", "fetch", remote, "+" + mapping]
   if not _is_shallow(repo_dir):
     return
   local = f"refs/heads/{name}"

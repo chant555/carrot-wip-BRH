@@ -178,11 +178,11 @@ The EV values were checked on an Ioniq 5 PE. Other cars read the OBD standard (M
 ### Git Commands
 
 - `git pull`: fetch and integrate new commits for the current branch.
-- `git sync`: synchronize with the remote branch; local work may be cleaned up.
+- `git sync` removes other local branches only after refreshing remote data. Branches checked out in other worktrees are kept.
 - `git reset`: move or reset code changes to a selected reference.
 - `git log`: inspect commits and choose a commit or branch.
 - `change branch`: choose a local or remote branch.
-- `reset repo`: forcibly reset repository remotes and branch state.
+- `reset repo` restores one of the three operating branches in the [settings guide](settings.md). Preview and cancellation before confirmation leave the checkout unchanged.
 
 > [!CAUTION]
 > `git sync`, `git reset`, and `reset repo` can discard local code changes. If you do not understand the action, do not run it. For a support request, read the current branch and commit from `Info` instead.

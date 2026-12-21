@@ -1,5 +1,7 @@
 "use strict";
 const EN = {
+  branch_default: "Use branch default",
+  status_pending: "Selection saved. Checking status again.",
   title: "Driving models", internal: "Internal model", external: "External model",
   internal_help: "Used without an external GPU or when it disconnects. Restart comma to apply. Scarab and K-model Nav compile on first use.",
   internal_saved: "Saved. Restart comma to apply.", failed: "Internal model failed to start. Using BRH.",
@@ -19,8 +21,9 @@ function text(tag, value) { const e = document.createElement(tag); e.textContent
 async function action(kind, model) {
   try {
     const response = await postJson("/api/egpu/model/library", { action: kind, model });
-    renderLibrary(response.library, true);
-    if (typeof showAppToast === "function") showAppToast(t(kind === "select" ? "saved" : "internal_saved"));
+    if (!response.status_pending) renderLibrary(response.library, true);
+    const message = response.status_pending ? "status_pending" : (kind === "select" ? "saved" : "internal_saved");
+    if (typeof showAppToast === "function") showAppToast(t(message));
     globalThis.CarrotEgpuModel?.refresh();
     return true;
   } catch (error) {
@@ -60,16 +63,18 @@ export function renderLibrary(library, force = false) {
   const internal = library.internal_models;
   const current = library.internal || "BRH";
   const next = internal?.[library.internal_selected];
+  const branchDefault = internal?.[library.internal_default];
+  const follow = Boolean(branchDefault && library.internal_follow_branch);
   const local = `${t("internal")} ${current}${next && next !== current ? " → " + next : ""}`;
   const amount = card && !card.hidden ? document.getElementById("egpuModelAmount").textContent : "";
-  root.querySelector("p").textContent = [internal || !state ? local : "", library.internal_failed && t("failed"),
+  root.querySelector("p").textContent = [internal || !state ? local : "", follow && t("branch_default"), library.internal_failed && t("failed"),
     library.reboot_required && `${t("pending_apply")} · ${t("current")} ${effectiveName}`, state, amount].filter(Boolean).join(" · ");
   root.dataset.state = card?.dataset.state || "";
   root.querySelector("button").textContent = t("change");
   document.getElementById("modelLibraryTitle").textContent = t("title");
   document.getElementById("btnCloseModelLibrary").textContent = t("close");
   const signature = JSON.stringify([library.models, library.selected, library.effective,
-    library.effective_name, library.effective_noo, library.reboot_required, internal, library.internal_noo, current, next, library.internal_failed, t("title")]);
+    library.effective_name, library.effective_noo, library.reboot_required, internal, library.internal_noo, current, next, branchDefault, follow, library.internal_failed, t("title")]);
   if (!force && editor.dataset.signature === signature) return;
   editor.dataset.signature = signature;
   editor.replaceChildren(text("strong", t("external")), text("p", t("help")));
@@ -120,12 +125,17 @@ export function renderLibrary(library, force = false) {
   const internalLabel = text("label", t("internal"));
   const choice = document.createElement("select");
   choice.setAttribute("aria-label", t("internal"));
+  if (branchDefault) {
+    const option = text("option", t("branch_default") + " · " + branchDefault);
+    option.value = "branch-default";
+    choice.append(option);
+  }
   for (const [id, name] of Object.entries(internal)) {
     const option = text("option", library.internal_noo?.includes(id) ? `${name} · ${t("noo")}` : name);
     option.value = id;
     choice.append(option);
   }
-  choice.value = library.internal_selected;
+  choice.value = follow ? "branch-default" : library.internal_selected;
   controls.push(choice);
   save(choice, "select_internal");
   internalLabel.append(choice);
