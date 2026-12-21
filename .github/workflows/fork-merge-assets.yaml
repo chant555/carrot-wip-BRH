@@ -1,0 +1,27 @@
+name: Fork merge assets
+on:
+  pull_request:
+    branches: [carrot-wip-brh, carrot-wip-SCR, carrot-wip-Kmod]
+  push:
+    branches: [carrot-wip-brh, carrot-wip-SCR, carrot-wip-Kmod]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Verify Git blobs and branch defaults
+        env:
+          TARGET: ${{ github.base_ref || github.ref_name }}
+        run: python3 -I tools/modeld/check_merge_assets.py --branch "$TARGET"
+      - name: Test merge guards
+        env:
+          MERGE_CHECK_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: python3 -I tools/modeld/tests/test_merge_assets.py
