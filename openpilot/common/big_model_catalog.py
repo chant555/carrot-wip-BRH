@@ -14,11 +14,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 DIRECTORY = ROOT / 'openpilot/selfdrive/modeld/model_catalog'
 DEFAULT = 'n16'
-# C4 local: this branch defaults the next boot's internal model to Scarab while keeping
+# C4 local: this branch defaults the next boot's internal model to K-model Nav while keeping
 # upstream's 'cd210' key (BRH in models/driving_supercombo.onnx) as the fallback,
 # including when this boot's frozen selection is missing or corrupt.
 INTERNAL = {'cd210': 'BRH', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
-DEFAULT_INTERNAL = 'scarab'
+DEFAULT_INTERNAL = 'k-model'
 
 
 _LOCK = threading.RLock()
@@ -98,12 +98,12 @@ def preferences():
 
 def internal_id(*, pending=False):
   if pending:
-    # The next boot's choice defaults to this branch's Scarab.
+    # Keep an explicit selection across branch changes.
     key = read_json(storage() / 'internal-selection.json').get('selected')
     fallback = DEFAULT_INTERNAL
   else:
     # Missing/corrupt state for this boot keeps the always-shipped BRH, so a
-    # Scarab failure can never go unrecorded and be retried on every restart.
+    # model failure can never go unrecorded and be retried on every restart.
     boot = read_json(storage() / 'boot-selection.json')
     key = boot.get('internal') if boot.get('boot') == boot_id() else None
     fallback = 'cd210'

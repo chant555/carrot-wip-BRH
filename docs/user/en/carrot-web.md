@@ -272,8 +272,8 @@ If only video is missing, check whether another browser owns the stream, whether
 ### Driving model selection (`carrot-wip`)
 
 In Tools, open **Change model**. Internal and external choices save separately.
-Choose Scarab (default), BRH or K-model Nav for use without external hardware or after a disconnect.
-Park and restart comma for an internal change. Scarab and K-model Nav compile on first use. If preparation fails, BRH runs for that boot.
+Choose K-model Nav (default), BRH or Scarab for use without external hardware or after a disconnect.
+A valid saved selection takes precedence over the branch default. Park and restart comma for an internal change. Scarab and K-model Nav compile on first use. If preparation fails, BRH runs for that boot.
 The optional BRH signal observer is unavailable on Scarab and K-model Nav.
 
 The shared eGPU and Jetson choices are N16 Nav (default), Flip Flop, Light speed, Light speed 2, Springbock and Springbock NOO v8.

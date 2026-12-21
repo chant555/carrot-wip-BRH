@@ -7,26 +7,44 @@ from openpilot.common import big_model_catalog as catalog
 from openpilot.selfdrive.modeld import internal_model, cheddar_model, cheddar_runtime
 
 
-def test_internal_default_is_scarab_with_brh_fallback(monkeypatch, tmp_path):
-  # C4 local: this branch defaults to Scarab and keeps BRH in the 'cd210' fallback slot.
+def test_internal_default_is_k_model_with_brh_fallback(monkeypatch, tmp_path):
+  # C4 local: this branch defaults to K-model Nav and keeps BRH in the 'cd210' fallback slot.
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
-  assert catalog.DEFAULT_INTERNAL == 'scarab'
-  assert catalog.internal_id(pending=True) == 'scarab'
+  assert catalog.DEFAULT_INTERNAL == 'k-model'
+  assert catalog.internal_id(pending=True) == 'k-model'
   # Without this boot's frozen record, the running boot keeps BRH.
   assert catalog.internal_id() == 'cd210'
   (tmp_path / 'boot-selection.json').write_text('{corrupt')
   assert catalog.internal_id() == 'cd210'
   (tmp_path / 'boot-selection.json').unlink()
   catalog.freeze_boot()
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'k-model'
   catalog.internal_failed()
   assert catalog.internal_id() == 'cd210'
-  assert catalog.internal_id(pending=True) == 'scarab'
+  assert catalog.internal_id(pending=True) == 'k-model'
   assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'BRH'
   path = Path(__file__).parents[1] / 'models/driving_supercombo.onnx'
   with path.open('rb') as stream:
     assert hashlib.file_digest(stream, 'sha256').hexdigest() == '433f85f956837606ad1f1cbee4aa7e2158ad23c768dea914b20436c97232741b'
+
+
+@pytest.mark.parametrize('saved,expected', [
+  ('{"selected":"cd210"}', 'cd210'),
+  ('{"selected":"scarab"}', 'scarab'),
+  ('{"selected":"k-model"}', 'k-model'),
+  ('{"selected":"unknown"}', 'k-model'),
+  ('{corrupt', 'k-model'),
+])
+def test_kmod_first_boot_respects_valid_saved_selection(monkeypatch, tmp_path, saved, expected):
+  monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
+  monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
+  selection = tmp_path / 'internal-selection.json'
+  selection.write_text(saved)
+  assert catalog.internal_id(pending=True) == expected
+  catalog.freeze_boot()
+  assert catalog.internal_id() == expected
+  assert selection.read_text() == saved
 
 
 def test_internal_selection_is_independent_and_frozen(monkeypatch, tmp_path):
@@ -36,7 +54,7 @@ def test_internal_selection_is_independent_and_frozen(monkeypatch, tmp_path):
   catalog.select_internal('cd210')
   catalog.select('springbock')
   assert catalog.freeze_boot() == 'n16'
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'k-model'
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'second')
   assert catalog.freeze_boot() == 'springbock'
   assert catalog.internal_id() == 'cd210'
@@ -81,6 +99,7 @@ def test_k_model_internal_only(monkeypatch, tmp_path):
   from openpilot.selfdrive.modeld import model_library
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
+  catalog.select_internal('scarab')
   catalog.freeze_boot()
   catalog.select_internal('k-model')
   assert catalog.internal_id() == 'scarab'
