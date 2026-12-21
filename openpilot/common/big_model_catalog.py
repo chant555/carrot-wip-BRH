@@ -17,6 +17,7 @@ DEFAULT = 'n16'
 # C4 local: the default internal slot keeps upstream's 'cd210' key, but this branch ships BRH
 # in models/driving_supercombo.onnx, so it is labelled BRH.
 INTERNAL = {'cd210': 'BRH', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
+DEFAULT_INTERNAL = 'cd210'
 
 
 _LOCK = threading.RLock()
@@ -94,17 +95,26 @@ def preferences():
   return {'selected': value.get('selected') if isinstance(value.get('selected'), str) and value['selected'] in models else DEFAULT}
 
 
+def internal_preference():
+  """None follows the branch, even when its current default matches a manual choice."""
+  key = read_json(storage() / 'internal-selection.json').get('selected')
+  return key if isinstance(key, str) and key in INTERNAL else None
+
+
 def internal_id(*, pending=False):
   if pending:
-    key = read_json(storage() / 'internal-selection.json').get('selected')
-  else:
-    boot = read_json(storage() / 'boot-selection.json')
-    key = boot.get('internal') if boot.get('boot') == boot_id() else None
+    return internal_preference() or DEFAULT_INTERNAL
+  # Never retry a failed model during the same boot. The cd210 slot contains BRH.
+  boot = read_json(storage() / 'boot-selection.json')
+  key = boot.get('internal') if boot.get('boot') == boot_id() else None
   return key if isinstance(key, str) and key in INTERNAL else 'cd210'
 
 
 @synchronized
 def select_internal(key):
+  if key == 'branch-default':
+    atomic_json(storage() / 'internal-selection.json', {})
+    return
   if not isinstance(key, str) or key not in INTERNAL:
     raise ValueError('unknown internal model')
   atomic_json(storage() / 'internal-selection.json', {'selected': key})

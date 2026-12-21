@@ -444,6 +444,14 @@ async def _run_git_pull(target_head: str) -> tuple[bool, bool, str]:
     _record_error("state_write_failed", "Unable to save automatic-update attempt")
     return False, False, ""
 
+  # The remote may have been rewritten since the initial behind count.
+  if old_head != target_head:
+    rc, detail = await _git(["merge-base", "--is-ancestor", old_head, target_head], GIT_INFO_TIMEOUT)
+    if rc:
+      _record_error("pull_failed", detail or "Automatic update cannot fast-forward. Files left untouched.",
+                    old_head=old_head, target_head=target_head)
+      return False, False, ""
+
   # Keep the existing hard-reset behavior, but never pull or reboot if it fails.
   reset_rc, reset_out = await _git(["reset", "--hard"], RESET_TIMEOUT)
   if reset_rc != 0:

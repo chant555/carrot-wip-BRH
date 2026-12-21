@@ -49,9 +49,12 @@ async def handle(request):
     raise web.HTTPForbidden(text='Same-origin requests only')
   if request.content_type != 'application/json':
     raise web.HTTPUnsupportedMediaType(text='JSON required')
-  raw = await request.content.read(4097)
-  if len(raw) > 4096:
-    raise web.HTTPRequestEntityTooLarge(max_size=4096, actual_size=len(raw))
+  # StreamReader.read(n) can return just the first fragment of a valid request.
+  raw = bytearray()
+  async for part in request.content.iter_chunked(4097):
+    if len(raw) + len(part) > 4096:
+      raise web.HTTPRequestEntityTooLarge(max_size=4096, actual_size=len(raw) + len(part))
+    raw.extend(part)
   try:
     body = json.loads(raw)
     if not isinstance(body, dict):

@@ -234,6 +234,7 @@ def test_git_pull_reports_success_without_arming_reboot_when_nothing_changed(mon
 def test_git_pull_reports_actual_update_and_records_pull_time(monkeypatch):
   responses = iter([
     (0, "old-head"),
+    (0, ""),  # merge-base --is-ancestor
     (0, "HEAD is now at old-head"),
     (0, "Updating old-head..new-head\nFast-forward\n 2 files changed"),
     (0, "new-head"),
@@ -265,6 +266,7 @@ def test_git_pull_reports_actual_update_and_records_pull_time(monkeypatch):
 def test_git_pull_failure_is_persisted_and_never_reports_update(monkeypatch):
   responses = iter([
     (0, "old-head"),
+    (0, ""),  # merge-base --is-ancestor
     (0, "HEAD is now at old-head"),
     (1, "fatal: unable to access remote"),
   ])
@@ -327,6 +329,7 @@ def test_same_target_that_already_requested_reboot_is_blocked_before_git_pull(mo
 def test_git_pull_requires_new_head_to_match_upstream(monkeypatch):
   responses = iter([
     (0, "old-head"),
+    (0, ""),  # merge-base --is-ancestor
     (0, "HEAD is now at old-head"),
     (0, "Updating old-head..unexpected-head\nFast-forward"),
     (0, "unexpected-head"),
@@ -405,3 +408,19 @@ def test_manual_pull_does_not_clear_unrelated_or_reboot_errors(monkeypatch):
   ]:
     monkeypatch.setattr(auto_update, "read_auto_update_state", lambda state=state: state)
     auto_update.clear_recovered_git_ref_error()
+
+
+@pytest.mark.parametrize("rc", [1, 128])
+def test_auto_update_preserves_files_on_divergence_or_query_error(monkeypatch, rc):
+  calls = []
+
+  async def fake_git(args, timeout):
+    calls.append(args)
+    return (0, "old") if args[0] == "rev-parse" else (rc, "")
+
+  monkeypatch.setattr(auto_update, "_git", fake_git)
+  monkeypatch.setattr(auto_update, "read_auto_update_state", dict)
+  monkeypatch.setattr(auto_update, "write_auto_update_event", lambda *a, **kw: {"ok": True})
+  monkeypatch.setattr(auto_update, "_record_error", lambda *a, **kw: None)
+  assert asyncio.run(auto_update._run_git_pull("new")) == (False, False, "")
+  assert calls == [["rev-parse", "HEAD"], ["merge-base", "--is-ancestor", "old", "new"]]

@@ -1,4 +1,5 @@
 # ruff: noqa: TID251
+import asyncio
 import time
 
 import pytest
@@ -33,6 +34,15 @@ async def test_tools_http_enforces_origin_grant_expiry_and_confirmation_flow(tmp
     assert (await client.post(route, json={'command': command}, headers={**headers, 'Origin': 'http://evil'})).status == 403
     assert (await client.post(route, data='{}', headers=headers)).status == 415
     assert (await client.post(route, json={'padding': 'x' * 5000}, headers=headers)).status == 413
+    async def fragmented(size):
+      yield b'{"padding":"'
+      await asyncio.sleep(0.01)
+      yield b'x' * size + b'"}'
+
+    json_headers = {**headers, 'Content-Type': 'application/json'}
+    assert (await client.post(route, data=fragmented(5000), headers=json_headers)).status == 413
+    small = await client.post(route, data=fragmented(12), headers=json_headers)
+    assert small.status == 400 and (await small.json())['error'] == 'Command required'
     for expiry in [True, 0, time.time() * 1000 + 60000]:
       assert (await client.post(route, json={'command': {**command, 'expires_at': expiry}}, headers=headers)).status == 400
     prepared = await (await client.post(route, json={'command': command}, headers=headers)).json()
