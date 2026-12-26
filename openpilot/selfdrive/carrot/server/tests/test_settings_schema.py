@@ -724,6 +724,18 @@ def test_cluster_camera_preference_is_in_brightness_and_view(settings, params):
   assert '{"ShowCameraWithCluster", {PERSISTENT, INT, "0"}}' in params_keys
 
 
+@pytest.mark.parametrize("name", ["CarrotWebMode", "CarrotUiRenderer"])
+def test_legacy_display_defaults_and_modern_opt_in(settings, name):
+  item = next(p for p in settings["params"] if p["name"] == name)
+  assert (item["min"], item["max"], item["default"]) == (0, 1, 0)
+  assert '{"%s", {PERSISTENT, INT, "0"}}' % name in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
+  for prefix, default, experimental in (("", "기본", "실험"), ("e", "default", "experimental"), ("c", "默认", "实验")):
+    assert item[prefix + "title"].endswith("(0)")
+    lines = item[prefix + "descr"].splitlines()
+    assert lines[0].startswith("0:") and default in lines[0]
+    assert lines[1].startswith("1:") and experimental in lines[1]
+
+
 def test_carrot_radar_is_fixed_without_mode_or_sensitivity(settings, params):
   by_name = {p["name"]: p for p in params}
   for removed_name in (

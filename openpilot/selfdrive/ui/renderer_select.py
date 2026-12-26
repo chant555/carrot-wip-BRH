@@ -52,7 +52,7 @@ def native_requested() -> bool:
     return forced
   try:
     from openpilot.common.params import Params
-    return Params().get(PARAM) == 1
+    return Params().get(PARAM, return_default=True) == 1
   except Exception:
     return False  # 새 키를 모르는 옛 params 바이너리로도 UI 는 떠야 한다
 
