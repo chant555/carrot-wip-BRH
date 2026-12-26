@@ -30,6 +30,20 @@ Use **Drive** for live video and the HUD, **Logs** for playback, analysis and tr
 
 For AR overlays or external remote terminal support, select `0` and reboot. If the new service fails to start, the device attempts to return to the previous interface. Check the current device address and network if you cannot connect. The existing recovery address on port 6999 remains available.
 
+### Fork model selection and recovery
+
+All three operating branches default to Legacy Web and Legacy onroad graphics. Updates preserve saved choices. To change only the web interface, use `CarrotWebMode=1` and `CarrotUiRenderer=0`. Open **System** in Modern Web to manage models and updates.
+
+| Task | Modern Web | Recovery server on port 6999, `Git` menu |
+|---|---|---|
+| Clear the pinned internal model | **Use branch default** | `internal model` → `Branch default` |
+| Restore tracked files at the current commit | **Restore tracked files offline** | `git reset` |
+| Recover an operating branch of this fork | **Reset repository** | `restore fork` |
+
+**Sync branch** only refreshes the remote list. **Clean up local branches** and `git sync` on port 6999 delete unused local branches. Use the refresh action alone to keep standby branches.
+
+Back up local changes and verify the branch and commit on `chant555/carrot-wip-BRH` before recovery. Select again if the remote commit changes. See [model defaults and recovery precautions](settings.md#fork-models).
+
 The following sections describe the default Legacy interface.
 
 ## Pages at a glance
