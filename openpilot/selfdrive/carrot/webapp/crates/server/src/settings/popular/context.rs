@@ -122,7 +122,7 @@ for levels in (3, 4):
     adapted, _, by_name, _ = with_vehicle_gap_limits((data, *group_index(data)), levels)
     print(_settings_hash(adapted, list(by_name)))
 "#;
-        let output = std::process::Command::new("/usr/bin/python3")
+        let output = std::process::Command::new("python3")
             .current_dir("../../../../../..")
             .args(["-c", REFERENCE])
             .output()

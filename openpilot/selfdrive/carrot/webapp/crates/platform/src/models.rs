@@ -28,8 +28,8 @@ const INTERNAL_FILE: &str = "internal-selection.json";
 pub(crate) fn internal_name(id: &str) -> &'static str {
     let find = |id| INTERNAL.iter().find(|(key, _)| *key == id);
     find(id)
-        .or_else(|| find(DEFAULT_INTERNAL))
-        .map_or(DEFAULT_INTERNAL, |(_, name)| name)
+        .or_else(|| find(FALLBACK_INTERNAL))
+        .map_or(FALLBACK_INTERNAL, |(_, name)| name)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +58,8 @@ pub struct Library {
     pub internal: Group,
     pub jetson_fresh: bool,
     pub internal_failed: bool,
+    pub internal_default: String,
+    pub internal_follow_branch: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -161,6 +163,29 @@ impl ModelFiles {
         Ok(id.to_owned())
     }
 
+    // The running server may outlive a branch switch. Read the installed
+    // catalog each time, without executing code or guessing from a branch name.
+    fn branch_default(&self) -> Result<&'static str, ReadError> {
+        let path = self.root.join("data/openpilot/openpilot/common");
+        if !path.exists() && self.root != Path::new("/") {
+            return Ok(BUILD_DEFAULT);
+        }
+        let bytes = Directory::open(&path)?.read("big_model_catalog.py", 256 * 1024)?;
+        let source = std::str::from_utf8(&bytes).map_err(|_| ReadError::Malformed)?;
+        let mut values = source
+            .lines()
+            .filter_map(|s| s.strip_prefix("DEFAULT_INTERNAL = "));
+        let value = values.next().ok_or(ReadError::Malformed)?;
+        if values.next().is_some() {
+            return Err(ReadError::Malformed);
+        }
+        INTERNAL
+            .iter()
+            .find(|(id, _)| value == format!("'{id}'") || value == format!("\"{id}\""))
+            .map(|(id, _)| *id)
+            .ok_or(ReadError::Malformed)
+    }
+
     pub fn library(&self) -> Result<Library, ReadError> {
         let storage = match Directory::open(&self.models) {
             Ok(dir) => Some(dir),
@@ -217,17 +242,22 @@ impl ModelFiles {
                 jetson_bytes: None,
             })
             .collect();
+        let default = self.branch_default()?;
+        let selected = pending(storage, INTERNAL_FILE, "", |id| {
+            options.iter().any(|choice| choice.id == id)
+        })?;
+        let follow = selected.is_empty();
         let internal = Group {
             current: boot["internal"]
                 .as_str()
                 .filter(|&id| options.iter().any(|choice| choice.id == id))
                 .map(str::to_owned),
-            pending: pending(storage, INTERNAL_FILE, DEFAULT_INTERNAL, |id| {
-                options.iter().any(|choice| choice.id == id)
-            })?,
+            pending: if follow { default.into() } else { selected },
             options,
         };
         Ok(Library {
+            internal_default: default.into(),
+            internal_follow_branch: follow,
             external,
             internal,
             jetson_fresh: inventory.is_some(),
@@ -238,39 +268,56 @@ impl ModelFiles {
     pub fn select(&self, internal: bool, id: &str, expected: &str) -> Result<Library, ModelError> {
         let storage = Directory::open(&self.models)?;
         let _lock = lock_at(&storage)?;
-        let before = self.snapshot(Some(&storage))?;
+        let mut before = self.snapshot(Some(&storage))?;
         let (name, group) = if internal {
-            (INTERNAL_FILE, before.internal)
+            (INTERNAL_FILE, &before.internal)
         } else {
-            (EXTERNAL_FILE, before.external)
+            (EXTERNAL_FILE, &before.external)
         };
-        if !group.options.iter().any(|choice| choice.id == id) {
+        let follow = internal && id == "branch-default";
+        if !follow && !group.options.iter().any(|choice| choice.id == id) {
             return Err(ModelError::Invalid);
         }
-        if group.pending != expected {
-            return Err(ModelError::Conflict);
-        }
-        write_selection(&storage, name, id)?;
-        // Don't let a missing or malformed readback count as a saved default.
-        if json::<Value>(&storage, name, 64 * 1024)?["selected"] != id {
-            return Err(ModelError::Conflict);
-        }
-        let after = self.snapshot(Some(&storage))?;
-        let saved = if internal {
-            &after.internal
+        let expected_value = if internal && before.internal_follow_branch {
+            format!("branch-default:{}", before.internal_default)
         } else {
-            &after.external
+            group.pending.clone()
         };
-        if saved.pending != id {
+        if expected_value != expected {
             return Err(ModelError::Conflict);
+        }
+        let value = if follow {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({"selected":id})
+        };
+        write_selection(&storage, name, &value)?;
+        if json::<Value>(&storage, name, 64 * 1024)? != value {
+            return Err(ModelError::Conflict);
+        }
+        // A verified write is durable even when a subsequent library scan fails.
+        before.internal_follow_branch = if internal {
+            follow
+        } else {
+            before.internal_follow_branch
+        };
+        let mut after = before;
+        if internal {
+            after.internal.pending = if follow {
+                after.internal_default.clone()
+            } else {
+                id.into()
+            };
+        } else {
+            after.external.pending = id.into();
         }
         Ok(after)
     }
 }
 
-fn write_selection(storage: &Directory, name: &str, id: &str) -> Result<(), ReadError> {
+fn write_selection(storage: &Directory, name: &str, value: &Value) -> Result<(), ReadError> {
     let mut staged = Staged::new(storage, name)?;
-    writeln!(staged.file, "{}", serde_json::json!({ "selected": id }))?;
+    writeln!(staged.file, "{}", value)?;
     staged.file.sync_all()?;
     staged.publish(true)?;
     Ok(())

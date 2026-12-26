@@ -57,7 +57,20 @@ fn build_native(root: &std::path::Path, cereal: PathBuf) {
     let msgq = root.join("msgq_repo");
     let (headers, archives) = if let Some(dir) = candidate.as_ref() {
         assert!(dir.is_absolute(), "use an absolute candidate build path");
-        assert_eq!(env::var("HOST").unwrap(), env::var("TARGET").unwrap());
+        if env::var("HOST").unwrap() != env::var("TARGET").unwrap() {
+            assert_eq!(env::var("TARGET").unwrap(), "aarch64-unknown-linux-gnu");
+            assert_eq!(
+                build
+                    .get_compiler()
+                    .to_command()
+                    .arg("-dumpmachine")
+                    .output()
+                    .expect("target compiler")
+                    .stdout
+                    .trim_ascii(),
+                b"aarch64-linux-gnu"
+            );
+        }
         build.include(dir).cpp_link_stdlib(None::<&str>);
         (dir.join("cereal"), vec![(dir, "msgq"), (dir, "cereal")])
     } else {

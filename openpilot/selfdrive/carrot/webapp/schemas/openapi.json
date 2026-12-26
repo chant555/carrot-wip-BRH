@@ -7741,6 +7741,9 @@
         "type": "string",
         "enum": [
           "install",
+          "recover",
+          "cleanup",
+          "repair",
           "switch",
           "restore",
           "resume"
@@ -9052,7 +9055,7 @@
         "properties": {
           "expected": {
             "type": "string",
-            "description": "Previously displayed pending ID for this group."
+            "description": "Pending ID, or branch-default:<default ID> when following the installed catalog."
           },
           "id": {
             "type": "string"
@@ -9069,6 +9072,8 @@
           "external",
           "internal",
           "internal_failed",
+          "internal_default",
+          "internal_follow_branch",
           "jetson_fresh"
         ],
         "properties": {
@@ -9088,7 +9093,13 @@
           "internal": {
             "$ref": "#/components/schemas/ModelGroup"
           },
+          "internal_default": {
+            "type": "string"
+          },
           "internal_failed": {
+            "type": "boolean"
+          },
+          "internal_follow_branch": {
             "type": "boolean"
           },
           "jetlink": {
