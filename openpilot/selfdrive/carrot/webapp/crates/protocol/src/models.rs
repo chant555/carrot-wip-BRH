@@ -6,6 +6,8 @@ pub struct ModelSnapshot {
     pub external: ModelGroup,
     pub internal: ModelGroup,
     pub internal_failed: bool,
+    pub internal_default: String,
+    pub internal_follow_branch: bool,
     pub jetson_fresh: bool,
     pub gpu: Option<GpuStatus>,
     /// Absent when no external host has been involved.
@@ -147,7 +149,7 @@ pub enum ModelKind {
 pub struct ModelSelection {
     pub kind: ModelKind,
     pub id: String,
-    /// Previously displayed pending ID for this group.
+    /// Pending ID, or branch-default:<default ID> when following the installed catalog.
     pub expected: String,
 }
 

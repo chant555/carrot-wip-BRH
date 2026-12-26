@@ -56,6 +56,10 @@ export function retryKey(gpu: GpuStatus | null | undefined) {
   return gpu?.blocked && !gpu.retry_pending && gpu.retry_key?.trim() ? gpu.retry_key : undefined;
 }
 
+export function selection(data: ModelSnapshot, kind: Kind) {
+  return kind === 'internal' && data.internal_follow_branch ? 'branch-default:' + data.internal_default : data[kind].pending;
+}
+
 async function submit(change: Change): Promise<ModelSnapshot | Failure> {
   try {
     if (change.kind === 'retry') {
@@ -64,7 +68,10 @@ async function submit(change: Change): Promise<ModelSnapshot | Failure> {
     }
     const { kind, expected, choice } = change;
     const data = validate(await apiJson('patch', models, { body: { kind, expected, id: choice.id } }));
-    return data[kind].pending === choice.id ? data : 'conflict';
+    const saved = choice.id === 'branch-default'
+      ? kind === 'internal' && data.internal_follow_branch
+      : selection(data, kind) === choice.id;
+    return saved ? data : 'conflict';
   } catch (error) {
     if (error instanceof HttpError && error.status === 409) return 'conflict';
     if (error instanceof HttpError && error.status === 403) return 'forbidden';
@@ -180,8 +187,9 @@ export function createModelSource(features: () => Capabilities | undefined, pane
     if (busy() || pending || !change || !data || !signal || signal.aborted) return;
     if (change.kind === 'retry'
       ? !canRetry() || retryKey(data.gpu) !== change.key
-      : !canSelect() || data[change.kind].pending !== change.expected || change.choice.id === change.expected
-        || !data[change.kind].options.includes(change.choice)) return;
+      : !canSelect() || selection(data, change.kind) !== change.expected || change.choice.id === change.expected
+        || (change.kind === 'internal' && change.choice.id === 'branch-default'
+          ? !data.internal_default || data.internal_follow_branch : !data[change.kind].options.includes(change.choice))) return;
     setPreview(undefined);
     setBusy(true);
     setTask(change);

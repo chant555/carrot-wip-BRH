@@ -86,7 +86,7 @@ export const modelsKo = {
   mlWaiting: '네트워크 대기 중',
   mlRecovery: '복구 중',
   mlEngaged: '주행 중',
-  mlFallbackError: '내장 모델을 시작할 수 없어 CD210을 사용합니다.',
+  mlFallbackError: '내장 모델을 시작할 수 없어 BRH을 사용합니다.',
   mlPower: '시동을 켜고 eGPU 전원이 들어올 때까지 기다리세요.',
 };
 
@@ -178,7 +178,7 @@ export const modelsEn: Record<keyof typeof modelsKo, string> = {
   mlWaiting: 'Waiting for network',
   mlRecovery: 'Recovering',
   mlEngaged: 'Engaged',
-  mlFallbackError: 'Internal model failed to start. Using CD210.',
+  mlFallbackError: 'Internal model failed to start. Using BRH.',
   mlPower: 'Turn on the ignition and wait for eGPU power.',
 };
 
@@ -270,6 +270,6 @@ export const modelsZh: Record<keyof typeof modelsKo, string> = {
   mlWaiting: '等待网络',
   mlRecovery: '正在恢复',
   mlEngaged: '行驶中',
-  mlFallbackError: '内置模型启动失败，使用 CD210。',
+  mlFallbackError: '内置模型启动失败，使用 BRH。',
   mlPower: '请打开点火开关，等待 eGPU 通电。',
 };

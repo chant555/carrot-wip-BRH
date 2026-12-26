@@ -98,21 +98,27 @@ function External(props: Props) {
   );
 }
 
+import { selection } from './source';
+
 function Internal(props: Props) {
   const heading = createUniqueId();
   const group = () => props.data.internal;
   const changed = () => group().current != null && group().pending !== group().current;
   function select(id: string) {
-    const choice = chosen(group(), id);
-    if (choice) void props.source.apply({ kind: 'internal', choice, expected: group().pending });
+    const model = chosen(group(), id === 'branch-default' ? props.data.internal_default : id);
+    if (model) void props.source.apply({ kind: 'internal', choice: id === 'branch-default' ? { ...model, id } : model,
+      expected: selection(props.data, 'internal') });
   }
   return (
     <section class="device-models__group" data-kind="internal" aria-labelledby={heading}>
       <strong id={heading}>{props.t.internal} · {props.t.current}{' '}
         <span data-boot="current">{nameOf(group(), group().current) ?? props.t.unknown}</span></strong>
-      <SelectField label={props.t.internal} value={group().pending} onChange={select}
+      <SelectField label={props.t.internal} value={props.data.internal_follow_branch ? 'branch-default' : group().pending} onChange={select}
         disabled={!props.source.canSelect()}
-        options={group().options.map(item => ({ value: item.id, label: item.noo ? item.name + ' · ' + props.t.noo : item.name }))} />
+        options={[...(props.data.internal_default ? [{ value: 'branch-default',
+          label: props.t.follow + ' (' + nameOf(group(), props.data.internal_default) + ')' }] : []),
+          ...group().options.map(item => ({ value: item.id, label: item.noo ? item.name + ' · ' + props.t.noo : item.name }))]} />
+      <p class="cw-supporting-text">{props.t.pending} · {nameOf(group(), group().pending)}</p>
       <p class="cw-supporting-text">{props.t.fallback}</p>
       <Show when={props.data.internal_failed}><p role="status">{props.t.internalFailed}</p></Show>
       <Show when={changed()}>

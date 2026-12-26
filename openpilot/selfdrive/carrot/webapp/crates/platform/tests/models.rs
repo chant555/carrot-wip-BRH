@@ -58,7 +58,8 @@ fn frozen_and_pending_choices_are_independent_and_retired_models_cannot_be_selec
     assert!(!fixture.models.exists());
     assert_eq!(defaults.internal.current, None);
     assert_eq!(defaults.external.current, None);
-    assert_eq!(defaults.internal.pending, "cd210");
+    assert_eq!(defaults.internal.pending, defaults.internal_default);
+    assert!(defaults.internal_follow_branch);
     assert_eq!(defaults.external.pending, "n16");
     assert!(
         defaults
@@ -84,7 +85,16 @@ fn frozen_and_pending_choices_are_independent_and_retired_models_cannot_be_selec
         files.select(false, "md-v3", "n16").unwrap_err(),
         ModelError::Invalid
     );
-    let changed = files.select(true, "scarab", "cd210").unwrap();
+    let changed = files
+        .select(
+            true,
+            "scarab",
+            &format!(
+                "branch-default:{}",
+                files.library().unwrap().internal_default
+            ),
+        )
+        .unwrap();
     assert_eq!(changed.external.pending, "n16");
     assert_eq!(changed.internal.pending, "scarab");
     assert_eq!(
@@ -190,4 +200,45 @@ fn native_lock_contention_and_unsafe_destinations_do_not_replace_a_preference() 
     );
     assert!(path.is_symlink());
     assert_eq!(fs::read(target).unwrap(), b"{}");
+}
+
+#[test]
+fn branch_defaults_are_dynamic_and_distinct_from_pins() {
+    let f = Fixture::new();
+    let dir = f.root.join("data/openpilot/openpilot/common");
+    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(&f.models).unwrap();
+    let set = |name: &str| {
+        fs::write(
+            dir.join("big_model_catalog.py"),
+            format!("DEFAULT_INTERNAL = '{name}'\n"),
+        )
+        .unwrap()
+    };
+    set("scarab");
+    assert_eq!(f.files.library().unwrap().internal.pending, "scarab");
+    let pinned = f
+        .files
+        .select(true, "scarab", "branch-default:scarab")
+        .unwrap();
+    assert!(!pinned.internal_follow_branch);
+    set("k-model");
+    assert_eq!(f.files.library().unwrap().internal.pending, "scarab");
+    assert!(
+        f.files
+            .select(true, "cd210", "branch-default:scarab")
+            .is_err()
+    );
+    let follow = f.files.select(true, "branch-default", "scarab").unwrap();
+    assert!(follow.internal_follow_branch);
+    assert_eq!(follow.internal.pending, "k-model");
+    assert_eq!(
+        fs::read_to_string(f.models.join("internal-selection.json"))
+            .unwrap()
+            .trim(),
+        "{}"
+    );
+    assert!(f.files.select(false, "branch-default", "n16").is_err());
+    set("missing");
+    assert!(f.files.library().is_err());
 }
