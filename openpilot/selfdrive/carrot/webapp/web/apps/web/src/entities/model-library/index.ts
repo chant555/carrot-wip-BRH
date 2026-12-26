@@ -5,7 +5,7 @@ import catalog from './catalog.json';
 export const models = catalog;
 export type Model = typeof models[number];
 export const current = models.find(m => m.id === 'n16')!;
-export const internal = ['CD210', 'Scarab', 'K-model Nav'];
+export const internal = ['BRH', 'Scarab', 'K-model Nav'];
 export const [nextModel, selectModel] = createSignal(current);
 export const [nextInternal, selectInternal] = createSignal(internal[0]);
 type Cache = 'mlReady' | 'mlVerified' | 'mlCompiled';

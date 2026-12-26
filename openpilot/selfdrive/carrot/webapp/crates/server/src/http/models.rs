@@ -167,6 +167,8 @@ fn snapshot(
         external: group(library.external),
         internal: group(library.internal),
         internal_failed: library.internal_failed,
+        internal_default: library.internal_default,
+        internal_follow_branch: library.internal_follow_branch,
         jetson_fresh: library.jetson_fresh,
         gpu,
         jetlink: files.jetlink().map(jetlink),

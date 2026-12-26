@@ -23,12 +23,12 @@ def strings(values):
 catalog, library = [ast.parse(Path(p).read_text(encoding="utf-8"), p) for p in sys.argv[1:]]
 values = {node.targets[0].id: ast.literal_eval(node.value) for node in catalog.body
           if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
-          and node.targets[0].id in ("INTERNAL", "DEFAULT")}
+          and node.targets[0].id in ("INTERNAL", "DEFAULT", "DEFAULT_INTERNAL")}
 internal = values["INTERNAL"]
 fallback = ast.literal_eval(function(catalog, "internal_id").body[-1].value.orelse)
 status = function(library, "status").body[-1].value
 noo = ast.literal_eval(next(v for k, v in zip(status.keys, status.values) if k.value == "internal_noo"))
-if fallback not in internal or not set(noo).issubset(internal):
+if values["DEFAULT_INTERNAL"] not in internal or fallback not in internal or not set(noo).issubset(internal):
     raise ValueError("inconsistent internal model choices")
 
 # Only boot selections explicitly requesting the Jetson NOO profile need its warning.
@@ -55,7 +55,8 @@ pairs = ", ".join(f"({string(key)}, {string(label)})" for key, label in internal
 (Path(os.environ["OUT_DIR"]) / "model_choices.rs").write_text(
     f"const INTERNAL: &[(&str, &str)] = &[{pairs}];\n"
     f"const DEFAULT_EXTERNAL: &str = {string(values['DEFAULT'])};\n"
-    f"const DEFAULT_INTERNAL: &str = {string(fallback)};\n"
+    f"const BUILD_DEFAULT: &str = {string(values['DEFAULT_INTERNAL'])};\n"
+    f"const FALLBACK_INTERNAL: &str = {string(fallback)};\n"
     f"const INTERNAL_NOO: &[&str] = {strings(noo)};\n"
     f"const JETSON_ONLY: &[&str] = {strings(jetson)};\n",
     encoding="utf-8",

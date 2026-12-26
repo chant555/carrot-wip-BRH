@@ -2471,7 +2471,7 @@ export interface components {
             name: string;
         };
         /** @enum {string} */
-        GitAction: "install" | "switch" | "restore" | "resume";
+        GitAction: "install" | "recover" | "cleanup" | "repair" | "switch" | "restore" | "resume";
         GitBranch: {
             hash: string;
             name: string;
@@ -2818,7 +2818,7 @@ export interface components {
             key: string;
         };
         ModelSelection: {
-            /** @description Previously displayed pending ID for this group. */
+            /** @description Pending ID, or branch-default:<default ID> when following the installed catalog. */
             expected: string;
             id: string;
             kind: components["schemas"]["ModelKind"];
@@ -2827,7 +2827,9 @@ export interface components {
             external: components["schemas"]["ModelGroup"];
             gpu?: components["schemas"]["GpuStatus"] | null;
             internal: components["schemas"]["ModelGroup"];
+            internal_default: string;
             internal_failed: boolean;
+            internal_follow_branch: boolean;
             jetlink?: components["schemas"]["JetlinkStatus"] | null;
             jetson_fresh: boolean;
         };
