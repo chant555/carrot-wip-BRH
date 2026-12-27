@@ -54,11 +54,9 @@
         "libc.so.6": [
           "GLIBC_2.32",
           "GLIBC_2.27",
-          "GLIBC_2.38",
           "GLIBC_2.25",
           "GLIBC_2.18",
           "GLIBC_2.29",
-          "GLIBC_2.39",
           "GLIBC_2.30",
           "GLIBC_2.28",
           "GLIBC_2.34",
@@ -124,10 +122,10 @@
     }
   },
   "toolchain": {
-    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)\nbinary: rustc\ncommit-hash: e408947bfd200af42db322daf0fadfe7e26d3bd1\ncommit-date: 2026-03-25\nhost: aarch64-unknown-linux-gnu\nrelease: 1.94.1\nLLVM version: 21.1.8",
+    "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)\nbinary: rustc\ncommit-hash: e408947bfd200af42db322daf0fadfe7e26d3bd1\ncommit-date: 2026-03-25\nhost: x86_64-unknown-linux-gnu\nrelease: 1.94.1\nLLVM version: 21.1.8",
     "capnp": "Cap'n Proto version 1.0.1",
-    "cxx": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
-    "libc": "glibc 2.39",
+    "cxx": "aarch64-linux-gnu-g++ (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0",
+    "libc": "glibc 2.35",
     "node": "v24.22.1"
   },
   "native_sha256": {
@@ -176,7 +174,7 @@
     "tools/carrot_assistant/*bridge.mjs": "0f8d4c92331eb9992fe006d990bfa340ad9675b1b42be8d47d0a3d956eb9c6be",
     "tools/carrot_assistant/package*.json": "1799a6eb4044592da96af32fcc56cb3a7119eeede98b1850cfdc7f6c8b7b07ec",
     "openpilot/selfdrive/carrot/web/src/features/drive/core/content_catalog.json": "8e58d8b79a5d2b0a740c5076becdfcdf361855972aac011f405ce2fdb0258fcc",
-    "openpilot/selfdrive/carrot_settings.json": "0d79d712203ffbafa1c30cc1592367d8879e3a8a150d70a685d9b68f02bd065c",
+    "openpilot/selfdrive/carrot_settings.json": "a6f933bbd41d17a0e02d18c2f4d9c487cc29ff5b841fd9289789b1cf25c57e7a",
     "openpilot/selfdrive/modeld/model_library.py": "f8aee6905097c83bddbb2646295ef9c17f221c562e21b67b1a1610a7a4a5e4bd",
     "openpilot/selfdrive/modeld/model_catalog/**": "4ba125c306738b201401791a36be7cbe978e1f531f5f8d9691d3867c3d5833ba",
     "openpilot/selfdrive/assets/training/**": "0e1aceae90217089ff8be8374bccd5cb0f3d3b2be98c75563f34d8c1f0dc9cc4",
@@ -188,7 +186,7 @@
     "openpilot/system/hardware/base.h": "2dfb686f1fa05b3b2e28002b7966bac31a1c3b99c70981d49af0a1e98dfc230f",
     "openpilot/system/hardware/hw.h": "535cb67c8d4a1f47fa8a4f504a3863840b2b15abdecacf019f9746386be6bdd3",
     "openpilot/system/hardware/pc/hardware.h": "a696b60537dc883d4e6f8f326bc1e82f24bf1e5c5bb7acecf3dc9b4efcba96ea",
-    "openpilot/common/**": "482b493eaf90c2474912a18763db2393312270923d66e31da719d14546a6b379",
+    "openpilot/common/**": "f368a6895e723276a4f0f8d4712da5a4de82bb148faf3944f2ecf06cf8967495",
     "msgq_repo/**": "2953e17830ed3821c22aa8ca042defae6fbbf01cdc7d4a657a421e8e39af6514",
     "opendbc_repo/opendbc/car/**/*.capnp": "f5ad6a78c3011db6798f1b3e15d05c4dc67c428bad05ea1293a31869f03a5237",
     "SConstruct": "9a7174d81a2a1b52772f63ae19d073e174fa03a242c25dc12318d82fef9449bf",
@@ -198,11 +196,11 @@
     "pyproject.toml": "01ce32de8321ab2c34d7fcbb60c73ed25505bdbd0eb7991033ebf03b70558d92",
     "uv.lock": "e7890237e2298525248ab49164088627b9707d7110aefe9c2c9a01f3e10a5d7b"
   },
-  "build_id": "4dea55eceb010e06b6578acb44ec3d5a217277d7-aarch64-candidate",
-  "server_build_id": "4dea55eceb010e06b6578acb44ec3d5a217277d7-aarch64-candidate",
+  "build_id": "1cb7350f25d683670c7de1e56589df3f5b14403a-aarch64-candidate",
+  "server_build_id": "1cb7350f25d683670c7de1e56589df3f5b14403a-aarch64-candidate",
   "protocol_version": 1,
   "api_version": "1.0.0",
-  "openpilot_commit": "4dea55eceb010e06b6578acb44ec3d5a217277d7",
+  "openpilot_commit": "1cb7350f25d683670c7de1e56589df3f5b14403a",
   "arch": "aarch64",
   "token_rule": "0.2.0",
   "inputs_sha256": {
@@ -217,15 +215,15 @@
     "schemas/cereal.lock.json": "e0ecae6527b38f1cf0426471422cc062805be665ae6232cae418456d6f02aade",
     "schemas/agnos.lock.json": "b25c1bc4a21c3f0fbf51b5153c502bdf534bad5c273381facc743446e13356b3",
     "uv.lock": "3d3a7e31e04e654a86ed332fb8b97d67f5648905ee0b276bc53cfbc87fe5dcdf",
-    "carrot_settings.json": "39a62a28e2c1ecf439e51728f2ff462bd7f0ffd6c8602cda07bce365b3508288",
+    "carrot_settings.json": "176c02202bdf3a6f246bfeb15c80fdd04c2a05fe2b5c8f9d10cac3deb19c045a",
     "car.capnp": "3beef7c86b949a0f056c5c1f18dec3a627ecff0543288100910fadac66fe4433",
     "big_model_catalog.py": "9f345a55bcd95d4293e607e1a97f64043fe96fa2f15ad6e4793ea9c51b1256ae",
     "model_library.py": "c65acdb2cce93f98c899428887684a4028162ebe4422e37d0d112e2320ca2811",
-    "params_keys.h": "ddce0b5a961e78c52efce9d2df86f9d3f7e7e50e102e19a89a455cad034837e1",
+    "params_keys.h": "f5ef164f7c188c93749e2d1855e31f88a1ef6b891e34527a6570bcd76ce860fb",
     "log.capnp": "3b02158f50a4e2a1b3cd5ac60079903c66bcf3f9a3bb23cbd95b2c06ca923fa1"
   },
   "files_sha256": {
-    "carrot-web": "0349f36908da64d9d81a00a23d26374890709ba404f0ce7a770f156dde206dbf",
+    "carrot-web": "3422e8468356c1879add5959e2026a7eac7a25ce049f7cf8044ce7a430914bee",
     "carrot-collector": "ef2d285ff6a689af1455cf8428f2178c296288f107824945d9ef2d73b0ee6a9c",
     "carrot-vision": "834756e88b42d6cf8c842d7f36c22a72001d01e869ddc5c2e849a2a9c2e25622",
     "handoff.html": "a114067e9e73216d12f8bf253a9373dd9f441fbc3c4cf1b04f34a8e028784810",
