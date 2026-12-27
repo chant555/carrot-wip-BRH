@@ -752,7 +752,25 @@ def test_carrot_radar_is_fixed_without_mode_or_sensitivity(settings, params):
     "EnableRadarTracks",
     "RadarTrackFlip",
     "EnableCornerRadar",
+    "LeadNeuralPredictFusion",
   ]
+
+
+def test_first_lead_prediction_choices(params):
+  item = next(p for p in params if p["name"] == "LeadNeuralPredictFusion")
+  assert item["title"] == "앞차 신경예측융합"
+  assert all(p["name"] != "ModelLeadFusionMode" for p in params)
+  assert (item["min"], item["max"], item["default"], item["unit"]) == (0, 2, 0, 1)
+  assert item["control"] == "segmented" and item["risk"] == "high"
+  for lang, desc, restart in (("ko", "descr", "재시동"), ("en", "edescr", "restart"), ("zh", "cdescr", "重新启动")):
+    assert item["options"][lang] == ["OFF", "A", "B"]
+    assert [line.split(" · ")[0] for line in item[desc].splitlines()[1:4]] == item["options"][lang]
+    assert restart in item[desc]
+    guide = item["guide"][lang]
+    assert guide[0] and guide[1].startswith("A · ") and guide[2].startswith("B · ")
+    assert "OFF" in guide[3]
+    assert "0.08" in guide[-1]
+  assert '{"LeadNeuralPredictFusion", {PERSISTENT, INT, "0"}}' in PARAMS_KEYS_PATH.read_text(encoding="utf-8")
 
 
 def test_parameter_names_are_unique(params):

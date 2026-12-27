@@ -579,7 +579,8 @@
           "params": [
             "EnableRadarTracks",
             "RadarTrackFlip",
-            "EnableCornerRadar"
+            "EnableCornerRadar",
+            "LeadNeuralPredictFusion"
           ]
         },
         {
@@ -3611,6 +3612,64 @@
       "max": 2,
       "default": 0,
       "unit": 1
+    },
+    {
+      "group": "레이더설정",
+      "name": "LeadNeuralPredictFusion",
+      "title": "앞차 신경예측융합",
+      "descr": "레이더와 영상 신경망을 이용한 앞차 속도 변화 예측\nOFF · 기존 레이더 추종\nA · 예상 정지 위치가 더 가까운 쪽\nB · 제동 여유에 따른 두 예측의 혼합\nA·B(시험용) · 주차 후 변경하고 재시동하십시오.",
+      "egroup": "RADAR",
+      "etitle": "Lead Neural Prediction Fusion",
+      "edescr": "Radar and a vision neural network predict changes in lead speed.\nOFF · Keep the radar prediction\nA · Choose the more conservative prediction\nB · Blend based on available stopping space\nA and B are experimental. Change while parked and restart.",
+      "cgroup": "雷达设置",
+      "ctitle": "前车神经预测融合",
+      "cdescr": "结合雷达和视觉神经网络预测前车速度变化。\nOFF · 保留雷达预测\nA · 采用更保守的预测\nB · 根据制动余量融合两种预测\nA 和 B 为试验模式。请停车后更改并重新启动。",
+      "min": 0,
+      "max": 2,
+      "default": 0,
+      "unit": 1,
+      "control": "segmented",
+      "options": {
+        "ko": [
+          "OFF",
+          "A",
+          "B"
+        ],
+        "en": [
+          "OFF",
+          "A",
+          "B"
+        ],
+        "zh": [
+          "OFF",
+          "A",
+          "B"
+        ]
+      },
+      "risk": "high",
+      "guide": {
+        "ko": [
+          "레이더로 잰 앞차의 거리와 속도에 영상 신경망이 예측한 가속·감속을 반영합니다.",
+          "A · 레이더 예측과 신경망으로 보정한 예측을 비교합니다. 앞차의 예상 정지 위치가 더 가까운 쪽을 택합니다.",
+          "B · 제동 여유가 적을수록 A에 가깝게, 여유가 클수록 신경망 예측을 더 많이 반영합니다.",
+          "OFF에서는 기존 레이더 추종 감속 여유 보정을 사용합니다. A와 B에서는 이 보정을 중복 적용하지 않습니다.",
+          "두 모드 모두 앞차 융합으로 추가하는 감속은 최대 0.08 m/s²입니다. 자차 예측은 순항 중 가속을 완화할 수 있습니다."
+        ],
+        "en": [
+          "Radar provides lead distance and speed. The vision network predicts how the lead will accelerate or brake.",
+          "A · Choose the prediction that places the lead closer after accounting for its stopping distance.",
+          "B · Favor A when stopping space is tight and give the neural prediction more weight as space increases.",
+          "OFF retains the radar following margin. A and B do not apply that correction.",
+          "Both modes limit extra deceleration from lead fusion to 0.08 m/s². Ego prediction can reduce positive cruise acceleration."
+        ],
+        "zh": [
+          "在雷达测得的前车距离和速度基础上，结合视觉神经网络预测的加减速。",
+          "A · 考虑前车的制动距离，选择预计前车停车位置更近的预测。",
+          "B · 制动余量越小越接近 A，余量越大越侧重神经网络预测。",
+          "OFF 保留原有的雷达跟车减速余量修正。A 和 B 不叠加此修正。",
+          "两种模式下，前车融合额外增加的减速度均不超过 0.08 m/s²。自车预测可减小巡航时的正加速度。"
+        ]
+      }
     },
     {
       "group": "시작",

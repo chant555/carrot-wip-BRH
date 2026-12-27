@@ -2029,6 +2029,20 @@ async function selectSettingDetail(group, name, pushHistory = true) {
 }
 
 function loadSettingDocumentationPanel(contextPanel, name, renderToken) {
+  const guide = findSettingItemByName(name)?.item?.guide;
+  const lines = guide?.[LANG] || guide?.en;
+  if (Array.isArray(lines) && lines.length) {
+    const content = document.createElement("div");
+    content.className = "setting-context__documentation setting-doc-ast";
+    for (const line of lines) {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = line;
+      content.appendChild(paragraph);
+    }
+    contextPanel.setContent("description", content);
+    return;
+  }
+
   contextPanel.setLoading(
     "description",
     getUIText("setting_doc_loading", "Loading guide..."),

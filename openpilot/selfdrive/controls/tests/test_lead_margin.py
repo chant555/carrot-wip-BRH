@@ -130,3 +130,17 @@ def test_short_gap_alone_is_not_enough():
   lead.vRel = -1.
   lead.dRel = 13.75
   assert all(u.run() == -.3 for _ in range(30))
+
+
+@pytest.mark.parametrize('choice', [0, 1, 2])
+def test_planner_selects_radar_margin_only_when_fusion_is_off(monkeypatch, choice):
+  from openpilot.selfdrive.controls.lib import longitudinal_planner as planner
+
+  monkeypatch.setattr(planner, 'Params', lambda: Obj(get_int=lambda key: choice))
+  monkeypatch.setattr(planner, 'LongitudinalMpc', lambda dt: Obj())
+  monkeypatch.setattr(planner, 'is_volkswagen_meb', lambda cp: False)
+  monkeypatch.setattr(planner.CourseSession, 'for_vehicle', lambda *args: None)
+  monkeypatch.setattr(planner, 'create_tesla_traffic_stop', lambda cp: None)
+  plan = planner.LongitudinalPlanner(Obj())
+  assert isinstance(plan.lead_margin, LeadMargin) == (choice == 0)
+  assert (plan.ego_fusion is not None) == (choice != 0)
