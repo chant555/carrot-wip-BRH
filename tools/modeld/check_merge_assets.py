@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULTS = {'carrot-wip-brh': 'cd210', 'carrot-wip-SCR': 'scarab', 'carrot-wip-Kmod': 'k-model'}
+DEFAULTS = {'carrot-wip-brh': 'cd210', 'carrot-wip-SCR': 'scarab'}
 NAMES = {'cd210': 'BRH', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
 CATALOG = 'openpilot/common/big_model_catalog.py'
 MODELS = {

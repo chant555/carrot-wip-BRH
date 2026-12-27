@@ -1,9 +1,9 @@
 name: Fork merge assets
 on:
   pull_request:
-    branches: [carrot-wip-brh, carrot-wip-SCR, carrot-wip-Kmod]
+    branches: [carrot-wip-brh, carrot-wip-SCR]
   push:
-    branches: [carrot-wip-brh, carrot-wip-SCR, carrot-wip-Kmod]
+    branches: [carrot-wip-brh, carrot-wip-SCR]
 
 permissions:
   contents: read
