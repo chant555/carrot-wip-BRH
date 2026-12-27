@@ -64,3 +64,16 @@ def test_model_choice_and_recovery_commands(tmp_path, monkeypatch):
   assert not server._git_action("git_select_model", {"model": "bogus"})["ok"]
   assert "repo_update.py" in server._git_action("git_sync", {})["command"]
   assert "reset --hard HEAD" in server._git_action("git_reset", {})["command"]
+
+
+@pytest.mark.parametrize("requested", ["scarab", "cd210", "branch-default"])
+@pytest.mark.parametrize("contents", [None, "{", '{"selected":"k-model"}'])
+def test_model_requires_exact_readback(tmp_path, monkeypatch, requested, contents):
+  from openpilot.common import big_model_catalog as catalog
+
+  monkeypatch.setenv("CARROT_BIG_MODEL_DIR", str(tmp_path))
+  monkeypatch.setattr(catalog, "select_internal", lambda key: None)
+  if contents is not None:
+    (tmp_path / "internal-selection.json").write_text(contents)
+  with pytest.raises(ValueError, match="saved model"):
+    fork.models(requested)

@@ -34,7 +34,7 @@ export function RecoveryModels(props: { locale: Locale; features: Capabilities |
       <Show when={source.status() === 'loading'}><p role="status">{t().loading}</p></Show>
       <Show when={source.status() === 'unsupported'}><p role="alert">{t().unsupported}</p></Show>
       <Show when={source.status() === 'error'}>
-        <p role="alert">{t().error}</p>
+        <p role="alert">{source.result()?.state === 'saved' ? t().savedRefreshFailed : t().error}</p>
         <Button size="sm" onClick={source.reload}>{t().retry}</Button>
       </Show>
       <Show when={source.snapshot()}>{data => <>
@@ -48,7 +48,7 @@ export function RecoveryModels(props: { locale: Locale; features: Capabilities |
         <Show when={data().internal_failed}><p role="alert">{t().internalFailed}</p></Show>
       </>}</Show>
       <Show when={source.busy()}><p role="status">{t().saving}</p></Show>
-      <Show when={!proposed() && source.result()}>{result => <p role="status">{t()[result().state]}</p>}</Show>
+      <Show when={source.status() === 'ready' && !proposed() && source.result()}>{result => <p role="status">{t()[result().state]}</p>}</Show>
     </Dialog>
   );
 }
