@@ -68,9 +68,11 @@ Inversion changes the signs of both front-track lateral position and lateral vel
 Select inversion only after confirming a left/right mismatch between video and radar. The value is read at the next OnRoad start; restart the vehicle or reboot the device after changing it. Keep the default when the radar direction is already correct.
 
 <a id="first-lead-prediction"></a>
-## First Lead Neural Prediction Fusion
+## Lead Neural Prediction Fusion
 
-In **Settings → Vehicle & Hardware → Radar → First Lead Neural Prediction Fusion**, choose how to predict the first lead’s acceleration. Change the setting while parked and restart to apply it.
+In **Settings → Vehicle & Hardware → Radar → Lead Neural Prediction Fusion**, choose how to predict the first lead’s acceleration. Change the setting while parked and restart to apply it.
+
+The setting uses `LeadNeuralPredictFusion`. On first startup after the update, the previous OFF, A or B selection from `ModelLeadFusionMode` carries over unless the new key already has a value.
 
 - `OFF` (0, default) keeps the radar prediction, second-lead selection and late acceleration trimming.
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
