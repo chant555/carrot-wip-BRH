@@ -97,6 +97,7 @@ def planner_factory(native, monkeypatch):
     carrot.aChangeCostStarting = 10.
     carrot.start_decision = carrot.prepare_decision = None
     carrot.prepare_control_active = False
+    carrot.atc_active = False
     carrot.events = set()
     carrot.update = lambda *args: 72.
     model = log.ModelDataV2.new_message()
