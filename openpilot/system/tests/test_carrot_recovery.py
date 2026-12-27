@@ -146,7 +146,7 @@ def test_an_unknown_program_never_runs(device: Device) -> None:
   assert device.trace.read_text() == "python True\n"
 
 
-@pytest.mark.parametrize("mode,device_files,expected", [("1", True, "native"), (None, True, "native"), ("0", True, "python"), ("", True, "python"), ("1", False, "python")])
+@pytest.mark.parametrize("mode,device_files,expected", [("1", True, "native"), (None, True, "python"), ("0", True, "python"), ("", True, "python"), ("1", False, "python")])
 def test_the_web_choice_also_picks_the_recovery_page(tmp_path: Path, mode: str | None, device_files: bool, expected: str) -> None:
   source = (Path(BASEDIR) / "launch_chffrplus.sh").read_text(encoding="utf-8")
   start = source[source.index("function start_carrot_recovery {"):source.index("function start_carrot_web {")]
