@@ -130,6 +130,15 @@ try {
   await inspect('model');
   await save.click();
   await dialog.getByText('저장됨', { exact: true }).waitFor();
+  // A failed refresh must not prompt another write after a verified save.
+  const endpoint = '**/api/v1/system/models';
+  const offline = route => route.fulfill({ status: 503 });
+  await page.route(endpoint, offline);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await dialog.getByRole('alert').filter({ hasText: '모델 선택을 저장했지만' }).waitFor();
+  await page.unroute(endpoint, offline);
+  await dialog.getByRole('button', { name: '다시 시도', exact: true }).click();
+  await select.waitFor();
   const pin = await models();
   assert.equal(pin.internal.pending, 'k-model');
   assert.equal(pin.internal.current, original.internal.current);

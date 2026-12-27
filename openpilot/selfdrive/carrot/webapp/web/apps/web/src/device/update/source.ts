@@ -85,11 +85,11 @@ export function createUpdateSource(features: () => Capabilities | undefined) {
   };
   const historySession = createHistorySession(report, () => features()?.server_build_id, paged);
   const [worktree, setWorktree] = createSignal<GitWorktree | 'error'>();
-  /** The branch has another version to move to. Commits made here are saved first. */
+  /** Only offer a normal install for a forward update. */
   const pending = () => {
     const data = report();
     return !!(data?.branch && data.upstream && data.target && data.target !== data.head)
-      && (state() === 'available' || (state() === 'diverged' && canApply()));
+      && state() === 'available';
   };
   // Only new commits that install without a question are announced.
   const count = () => {

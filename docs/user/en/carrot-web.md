@@ -36,6 +36,8 @@ Both operating branches default to Legacy Web and Legacy onroad graphics. Update
 
 After reboot, port 6999 follows the web selection. A missing setting or repeated startup failures return you to the legacy recovery page.
 
+If histories diverge, both modern pages hide the normal install button. Back up edits and verify the recovery branch and commit before proceeding. If a model was saved but the status refresh failed, retry the refresh. On legacy recovery, reopen `internal model` to check the next boot choice if verification failed.
+
 | Task | Modern pages on 7000 and 6999 | Legacy recovery on port 6999, `Git` menu |
 |---|---|---|
 | Clear the pinned internal model | Internal model → Use branch default | `internal model` → `Branch default` |

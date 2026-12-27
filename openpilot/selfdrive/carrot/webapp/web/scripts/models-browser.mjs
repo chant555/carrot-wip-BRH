@@ -29,6 +29,7 @@ export async function checkModels(page, base, checkAccessibility) {
     internal: { current: 'standard', pending: 'standard', options: [
       choice('standard', 'Standard'), choice('nav', 'K-model Nav', { noo: true }),
     ] },
+    internal_default: 'standard', internal_follow_branch: false,
     jetson_fresh: true, internal_failed: false, gpu,
     jetlink: {
       host: 'jetson', state: 'ready', severity: 'ok', stage: null, detail: null, usb_block: null, update: null,
