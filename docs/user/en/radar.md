@@ -76,6 +76,8 @@ In **Settings → Vehicle & Hardware → Radar → First Lead Neural Prediction 
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
 - `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
 
+Only `OFF` enables the extra radar braking margin. When openpilot is already braking behind the same radar lead and the gap is shorter than the target and still shrinking, it can add up to 0.45 m/s² of deceleration. This margin is inactive during stock cruise or Parallax control.
+
 Both experimental modes require matching vision and radar observations of the first lead. Extra deceleration is limited to 0.08 m/s². They disable late acceleration trimming, so acceleration may persist longer when the gap starts to close. Choose `OFF` and restart to restore the default behavior.
 
 <a id="corner-radar"></a>
