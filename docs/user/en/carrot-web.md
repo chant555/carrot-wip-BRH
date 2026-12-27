@@ -241,6 +241,8 @@ Logs has `Dashcam` and `Screen Record` tabs.
 
 ### Dashcam
 
+The new Carrot Web shows the newest segments first unless you saved another order. Larger thumbnails and up to ten rows fit the available space. You can retry explicitly selected segments after unrelated logs rotate. Reselect missing segments. Selecting all with exclusions still checks the full list for changes.
+
 - View a card and time range for each drive.
 - Expand a card to see segments of about one minute each.
 - Select a segment to play its road video.
