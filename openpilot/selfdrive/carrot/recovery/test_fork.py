@@ -57,6 +57,8 @@ def test_model_choice_and_recovery_commands(tmp_path, monkeypatch):
   monkeypatch.setenv("CARROT_BIG_MODEL_DIR", str(tmp_path))
   default = fork.models()["default"]
   assert fork.models(default)["selected"] == default
+  assert fork.models("k-model")["selected"] == "k-model"
+  assert fork.models()["selected"] == "k-model"
   assert fork.models("branch-default")["selected"] == "branch-default"
   assert json.loads((tmp_path / "internal-selection.json").read_text()) == {}
   assert not server._git_action("git_select_model", {"model": "bogus"})["ok"]
