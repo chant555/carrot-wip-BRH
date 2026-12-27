@@ -770,7 +770,7 @@ def test_reset_preview_only_reads_fork_heads(web_dispatcher, api, offline, tmp_p
   remote = tmp_path / "origin.git"
   for branch in (*RESET_BRANCHES, "pr-topic"):
     git(remote, "branch", branch, "carrot-wip")
-  git(device, "branch", "-m", RESET_BRANCHES[2])
+  git(device, "branch", "-m", "carrot-wip-SCR")
   url = (device / "missing.git").as_uri() if offline else remote.as_uri()
   git(device, "config", f"url.{url}.insteadOf", RESET_REMOTE)
   lock = device / ".git/config.lock"
@@ -780,7 +780,7 @@ def test_reset_preview_only_reads_fork_heads(web_dispatcher, api, offline, tmp_p
     result = dispatch(dispatcher, api, action)
     assert result["ok"] == (not offline), result
     if not offline:
-      assert result["branches"] == [RESET_BRANCHES[2], *RESET_BRANCHES[:2]]
+      assert result["branches"] == ["carrot-wip-SCR", "carrot-wip-brh"]
   assert all(cmd[1] in ("branch", "ls-remote") for cmd in commands)
   assert lock.read_bytes() == b"keep"
   assert (device / ".git/config").read_bytes() == before
