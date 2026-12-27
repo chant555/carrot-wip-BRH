@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const source = readFileSync(new URL("../js/pages/setting.js", import.meta.url), "utf8");
 const catalog = JSON.parse(readFileSync(new URL("../../../carrot_settings.json", import.meta.url), "utf8"));
-const item = catalog.params.find(p => p.name === "ModelLeadFusionMode");
+const item = catalog.params.find(p => p.name === "LeadNeuralPredictFusion");
 const loader = source.match(/^function loadSettingDocumentationPanel\([\s\S]*?^}/m)[0];
 
 for (const LANG of ["ko", "en", "zh"]) {

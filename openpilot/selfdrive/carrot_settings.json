@@ -580,7 +580,7 @@
             "EnableRadarTracks",
             "RadarTrackFlip",
             "EnableCornerRadar",
-            "ModelLeadFusionMode"
+            "LeadNeuralPredictFusion"
           ]
         },
         {
@@ -3615,14 +3615,14 @@
     },
     {
       "group": "레이더설정",
-      "name": "ModelLeadFusionMode",
-      "title": "첫 앞차 신경예측융합",
+      "name": "LeadNeuralPredictFusion",
+      "title": "앞차 신경예측융합",
       "descr": "레이더와 영상 신경망으로 앞차의 속도 변화를 예측\nOFF · 레이더 기반 예측 유지\nA · 앞차가 더 가까이 멈춘다고 보는 쪽 선택\nB · 차간 여유에 따라 두 예측 혼합\nA·B는 시험용으로 후반 가속 보정이 꺼짐. 정차 후 변경하고 재시동 필요.",
       "egroup": "RADAR",
-      "etitle": "First Lead Neural Prediction Fusion",
+      "etitle": "Lead Neural Prediction Fusion",
       "edescr": "Radar and a vision neural network predict changes in lead speed.\nOFF · Keep the radar prediction\nA · Choose the more conservative prediction\nB · Blend based on available stopping space\nA and B are experimental and disable late acceleration trimming. Change while parked and restart.",
       "cgroup": "雷达设置",
-      "ctitle": "第一前车神经预测融合",
+      "ctitle": "前车神经预测融合",
       "cdescr": "结合雷达和视觉神经网络预测前车速度变化。\nOFF · 保留雷达预测\nA · 采用更保守的预测\nB · 根据制动余量融合两种预测\nA 和 B 为试验模式，会关闭加速末段修正。请停车后更改并重新启动。",
       "min": 0,
       "max": 2,

@@ -107,7 +107,7 @@ class ClosingTail:
 def read_lead_fusion_mode(params):
   # Web choices are contiguous. Only the isolated, bounded trials may run.
   try:
-    choice = params.get_int('ModelLeadFusionMode')
+    choice = params.get_int('LeadNeuralPredictFusion')
   except (TypeError, ValueError, OverflowError):
     return 0
   return {1: 5, 2: 6}.get(choice, 0)
