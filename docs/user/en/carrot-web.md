@@ -32,7 +32,7 @@ For AR overlays or external remote terminal support, select `0` and reboot. If t
 
 ### Fork model selection and recovery
 
-All three operating branches default to Legacy Web and Legacy onroad graphics. Updates preserve saved choices. To change only the web interface, use `CarrotWebMode=1` and `CarrotUiRenderer=0`. Open **System** in Modern Web to manage models and updates.
+Both operating branches default to Legacy Web and Legacy onroad graphics. Updates preserve saved choices. To change only the web interface, use `CarrotWebMode=1` and `CarrotUiRenderer=0`. Open **System** in Modern Web to manage models and updates.
 
 | Task | Modern Web | Recovery server on port 6999, `Git` menu |
 |---|---|---|
@@ -207,7 +207,7 @@ The EV values were checked on an Ioniq 5 PE. Other cars read the OBD standard (M
 - `git reset`: move or reset code changes to a selected reference.
 - `git log`: inspect commits and choose a commit or branch.
 - `change branch`: choose a local or remote branch.
-- `reset repo` restores one of the three operating branches in the [settings guide](settings.md). Preview and cancellation before confirmation leave the checkout unchanged.
+- `reset repo` restores one of the two operating branches in the [settings guide](settings.md). Preview and cancellation before confirmation leave the checkout unchanged.
 
 > [!CAUTION]
 > `git sync`, `git reset`, and `reset repo` can discard local code changes. If you do not understand the action, do not run it. For a support request, read the current branch and commit from `Info` instead.
