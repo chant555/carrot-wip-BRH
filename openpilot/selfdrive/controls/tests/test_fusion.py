@@ -49,7 +49,7 @@ def test_no_relaxation(base):
 @pytest.mark.parametrize("choice,expected", [(0, 0), (1, 5), (2, 6), (-1, 0), (3, 0), (4, 0), (5, 0), (6, 0), (None, 0)])
 def test_web_choices_only_allow_bounded_predictions(choice, expected):
   from openpilot.selfdrive.controls.lib.longitudinal_planner import read_lead_fusion_mode
-  params = NS(get_int=lambda name: {"ModelLeadFusionMode": choice}[name])
+  params = NS(get_int=lambda name: {"LeadNeuralPredictFusion": choice}[name])
   assert read_lead_fusion_mode(params) == expected
 
 
