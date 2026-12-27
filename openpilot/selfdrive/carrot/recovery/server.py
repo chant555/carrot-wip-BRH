@@ -650,7 +650,7 @@ def _git_command(action: str, payload: dict) -> str | None:
     if action == "git_checkout":
       return helper + " switch " + shlex.quote(branch)
     tip = str(payload.get("tip") or "")
-    if branch not in ("carrot-wip-brh", "carrot-wip-SCR", "carrot-wip-Kmod") or not re.fullmatch(r"[a-f0-9]{40}", tip):
+    if branch not in ("carrot-wip-brh", "carrot-wip-SCR") or not re.fullmatch(r"[a-f0-9]{40}", tip):
       return None
     return helper + " recover " + branch + " " + tip
   if action == "git_checkout_commit":

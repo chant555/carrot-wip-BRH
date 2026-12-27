@@ -163,7 +163,7 @@ def _remote_heads(repo_dir: str, remote: str, *patterns: str) -> dict[str, str]:
 
 
 RESET_REMOTE = "https://github.com/chant555/carrot-wip-BRH.git"
-RESET_BRANCHES = ("carrot-wip-brh", "carrot-wip-SCR", "carrot-wip-Kmod")
+RESET_BRANCHES = ("carrot-wip-brh", "carrot-wip-SCR")
 
 
 def reset_branches(repo_dir: str) -> dict:

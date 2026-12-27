@@ -12,7 +12,7 @@ use std::{fs, path::Path, time::Duration};
 
 pub(in crate::update) const RECOVERY: &str = "carrot-fork";
 pub(super) const URL: &str = "https://github.com/chant555/carrot-wip-BRH.git";
-const BRANCHES: [&str; 3] = ["carrot-wip-brh", "carrot-wip-SCR", "carrot-wip-Kmod"];
+const BRANCHES: [&str; 2] = ["carrot-wip-brh", "carrot-wip-SCR"];
 
 pub(super) fn branch_name(name: &str) -> Option<&str> {
     let (remote, branch) = name.split_once('/')?;
