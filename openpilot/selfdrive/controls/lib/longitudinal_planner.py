@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import time
 import math
+from openpilot.selfdrive.controls.lib.lead_margin import LeadMargin
 import numpy as np
 
 from openpilot.cereal import log
@@ -161,6 +162,8 @@ class LongitudinalPlanner:
     self.coasting_param_time = 1.0
     # Latch at planner start so a web edit cannot switch plans mid-drive.
     self.fusion_mode = read_lead_fusion_mode(self.params)
+    # Keep the upstream radar trim out of both isolated fusion paths.
+    self.lead_margin = LeadMargin() if self.fusion_mode == 0 else None
     self.ego_fusion = EgoPredictionFusion() if self.fusion_mode in (5, 6) else None
     self.fusion_trial = None
     self.fusion_extra = 0.
@@ -514,6 +517,20 @@ class LongitudinalPlanner:
       output_a_target_preview,
       carrot.myDrivingMode,
     ) if preview_enabled else output_a_target_base
+    if self.lead_margin is not None:
+      # Only bias the already-braking lead0 feedforward within the current MPC
+      # acceleration limits. Keep the MPC trajectory, stop state and FCW untouched.
+      margin_enabled = (
+        not rolling_relief and preview_enabled and self.CP.openpilotLongitudinalControl and self.mpc.source == 'lead0'
+        and self.mpc.solution_status == 0 and not self.fcw and not output_should_stop_mpc
+        and self.reset_decel_timer == 0 and not force_slow_decel and not carrot.lane_change_active
+        and not getattr(self, 'tesla_traffic_blended', False)
+      )
+      output_a_target_mpc = self.lead_margin.apply(
+        sm, time.monotonic(), output_a_target_mpc, self.mpc.desired_distance,
+        margin_enabled, accel_limits_turns[0],
+      )
+
     # Trim only the residual positive command. Keep the solver history and
     # all braking, stop, intervention and secondary-lead decisions independent.
     primary = leads[0]
