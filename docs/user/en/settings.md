@@ -100,7 +100,7 @@ Park safely before opening **Tools** in [Carrot Web](carrot-web.md).
 - **Git Reset → Restore current files offline** works without internet access if you can reach Carrot Web and the device still has the original files for the current commit. The installed version stays the same. Confirming the restore can discard uncommitted changes and delete files that block restoration.
 - **Reset Repo** lists only the two operating branches above that are available on `chant555/carrot-wip-BRH`, with the current one first. Recovery also sets the automatic update target. If synchronization fails, check that target before rebooting. You can cancel before the final confirmation without changing the repository. After confirmation, local changes may be lost. Losing the connection does not undo completed steps.
 
-Modern Web and the recovery server on port 6999 use the same three defaults. Choosing a model by name pins it even when it matches the current default. Clear the pin to follow the next branch. [Compare recovery and cleanup actions](carrot-web.md#web-version).
+Modern Web and both recovery pages on port 6999 support the two branch defaults and all three manual choices. Choosing a model by name pins it even when it matches the current default. Clear the pin to follow the next branch. [Compare recovery and cleanup actions](carrot-web.md#web-version).
 
 ## Reading values and defaults
 
