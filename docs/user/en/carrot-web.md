@@ -26,21 +26,23 @@ Carrot Web is a local device-management interface. Do not expose it directly to 
 
 In the existing interface, open Settings → Display → Brightness & View → Carrot Web Version. Select `1` and reboot while parked. Reconnect on the same private network using the current device IP and port 7000. Modern prefers Wi-Fi and also supports wired connections. The on-device driving view has a separate setting.
 
-Use **Drive** for live video and the HUD, **Logs** for playback, analysis and transfers, and **Settings** to change preferences. **System** includes updates, models, backup and restore, diagnostics and device settings. **Terminal** is for local access.
+Use **Drive** for live video and the HUD, **Logs** for playback, analysis and transfers, and **Settings** to change preferences. **System** includes updates, models, backup and restore, diagnostics and device settings. **Terminal** supports local access and remote assistance.
 
-For AR overlays or external remote terminal support, select `0` and reboot. If the new service fails to start, the device attempts to return to the previous interface. Check the current device address and network if you cannot connect. The existing recovery address on port 6999 remains available.
+For AR overlays, select `0` and reboot. If the new service fails to start, the device attempts to return to the previous interface. Check the current device address and network if you cannot connect. The existing recovery address on port 6999 remains available.
 
 ### Fork model selection and recovery
 
 Both operating branches default to Legacy Web and Legacy onroad graphics. Updates preserve saved choices. To change only the web interface, use `CarrotWebMode=1` and `CarrotUiRenderer=0`. Open **System** in Modern Web to manage models and updates.
 
-| Task | Modern Web | Recovery server on port 6999, `Git` menu |
-|---|---|---|
-| Clear the pinned internal model | **Use branch default** | `internal model` → `Branch default` |
-| Restore tracked files at the current commit | **Restore tracked files offline** | `git reset` |
-| Recover an operating branch of this fork | **Reset repository** | `restore fork` |
+After reboot, port 6999 follows the web selection. A missing setting or repeated startup failures return you to the legacy recovery page.
 
-**Sync branch** only refreshes the remote list. **Clean up local branches** and `git sync` on port 6999 delete unused local branches. Use the refresh action alone to keep standby branches.
+| Task | Modern pages on 7000 and 6999 | Legacy recovery on port 6999, `Git` menu |
+|---|---|---|
+| Clear the pinned internal model | Internal model → Use branch default | `internal model` → `Branch default` |
+| Restore tracked files at the current commit | Restore tracked files offline | `git reset` |
+| Recover an operating branch of this fork | Reset repository | `restore fork` |
+
+In modern recovery, open **Tools** for internal models and **Git** for updates and recovery. **Sync branch** refreshes the remote list. **Clean up local branches** and legacy recovery's `git sync` can delete standby branches. Use only the refresh action to keep them.
 
 Back up local changes and verify the branch and commit on `chant555/carrot-wip-BRH` before recovery. Select again if the remote commit changes. See [model defaults and recovery precautions](settings.md#fork-models).
 
