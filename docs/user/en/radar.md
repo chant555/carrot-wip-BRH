@@ -30,6 +30,8 @@ A radar fitted to the vehicle does not guarantee that carrotpilot can read the r
 <a id="front-radar"></a>
 ## Front radar tracks
 
+Some Hyundai and Kia Mando front radars use 32 or 64 track slots. The reader starts with 32 and waits for the upper slots on subsequent scans once it detects a complete 64-slot scan. If the last frame is missing, it uses a 25 ms timeout and reports only fresh measurements. This is automatic and does not apply to CAN-FD vehicles.
+
 `EnableRadarTracks` selects the source and processing used for front lead information.
 
 | Value | Current code behavior | Guidance |
@@ -66,6 +68,21 @@ SCC lateral position may be fixed at zero or unreliable, so no SCC association u
 Inversion changes the signs of both front-track lateral position and lateral velocity, affecting lead selection, cut-in detection and radar display. SCC, corner radar, vision, longitudinal distance and longitudinal speed remain unchanged. No vehicle model is inverted automatically.
 
 Select inversion only after confirming a left/right mismatch between video and radar. The value is read at the next OnRoad start; restart the vehicle or reboot the device after changing it. Keep the default when the radar direction is already correct.
+
+<a id="first-lead-prediction"></a>
+## Lead Neural Prediction Fusion
+
+In **Settings → Vehicle & Hardware → Radar → Lead Neural Prediction Fusion**, choose how to predict the first lead’s acceleration. Change the setting while parked and restart to apply it.
+
+The setting uses `LeadNeuralPredictFusion`. On first startup after the update, the previous OFF, A or B selection from `ModelLeadFusionMode` carries over unless the new key already has a value.
+
+- `OFF` (0, default) keeps the radar prediction, second-lead selection and late acceleration trimming.
+- `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
+- `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
+
+Only `OFF` enables the extra radar braking margin. When openpilot is already braking behind the same radar lead and the gap is shorter than the target and still shrinking, it can add up to 0.45 m/s² of deceleration. This margin is inactive during stock cruise or Parallax control.
+
+Both experimental modes require matching vision and radar observations of the first lead. Extra deceleration is limited to 0.08 m/s². They disable late acceleration trimming, so acceleration may persist longer when the gap starts to close. Choose `OFF` and restart to restore the default behavior.
 
 <a id="corner-radar"></a>
 ## Corner radar
