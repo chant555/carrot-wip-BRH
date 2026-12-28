@@ -30,6 +30,8 @@ A radar fitted to the vehicle does not guarantee that carrotpilot can read the r
 <a id="front-radar"></a>
 ## Front radar tracks
 
+Some Hyundai and Kia Mando front radars use 32 or 64 track slots. The reader starts with 32 and waits for the upper slots on subsequent scans once it detects a complete 64-slot scan. If the last frame is missing, it uses a 25 ms timeout and reports only fresh measurements. This is automatic and does not apply to CAN-FD vehicles.
+
 `EnableRadarTracks` selects the source and processing used for front lead information.
 
 | Value | Current code behavior | Guidance |

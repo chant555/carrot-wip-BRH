@@ -11,6 +11,8 @@ Carrot Web is a local web interface for viewing and managing carrotpilot from a 
 
 ## Connecting
 
+With the default Modern web configuration, the server registers the GitHub account ID, local device address, port, version and driving status every 30 seconds after startup. If account lookup returns an old address, check that you are on the same network and retry after the next registration. If voice control appears offline, open Carrot Web on the phone and check [CarrotAssist connections and permissions](carrot-assist.md).
+
 1. Connect the carrotpilot device and your browser device to the same Wi-Fi network or hotspot.
 2. Find the carrotpilot device IP address.
 3. Open `http://device-IP:7000` in the browser.
