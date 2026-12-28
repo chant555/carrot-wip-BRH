@@ -364,7 +364,8 @@ def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, 
     assert decoded.tbtRightRearBlocked
     assert decoded.laneLineInfoMonoTime == 123456789
   # Keep the previous hold bit compatible with recorded CarState messages.
-  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 151
+  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 152
+  assert car.CarState.schema.fields['teslaWheelLaneEvent'].proto.ordinal.explicit == 151
   assert car.CarState.schema.fields['parallaxCrossingTrackId'].proto.ordinal.explicit == 150
   assert car.CarState.schema.fields['independentSoftHoldReady'].proto.slot.offset == 1827
   assert car.CarState.schema.fields['parallaxAutoState'].proto.ordinal.explicit == 149
