@@ -154,7 +154,7 @@
     "openpilot/system/tests/test_carrot_recovery.py": "ac7ae4004cee08e702e2608eb4bce4c2fa2fb5a2a95f15b46c7cd84037e018ac",
     "openpilot/system/tests/test_finish_update.py": "5cc05fa1cc7ffe5b758f737fb698d80a012ec99e94b5fcd4d2e8e171d120bffd",
     "openpilot/system/tests/test_launch_order.py": "49033c4878190cd6508c32718ef933656bac4ebb2d230fa0a7ea53b80f2b540d",
-    "openpilot/selfdrive/carrot/webapp/**": "2063480aa1b467d533bda56bcb0620ad7e73d4c47179cbd843c87abc785502c0",
+    "openpilot/selfdrive/carrot/webapp/**": "efe7a370ac0cb20047af8838233dbb5caf9aee0aa8e13c93ed935d0935aabe05",
     "openpilot/selfdrive/carrot/vision/**": "edf897c9f8676cd148a03bf658c364ec931d8ef68f69075d8a899fd0f068ea6f",
     "openpilot/selfdrive/ui/onroad_native/Cargo.toml": "ec4a1e11d1d0221dc85bb92a9c69467c6f8860c8f4259695ee56f758c3b85709",
     "openpilot/selfdrive/ui/onroad_native/assets/**": "3ee73acb857a4c342e939fc9abf10ae0185c26b5f02f272dbe75e817fa763227",
@@ -196,11 +196,11 @@
     "pyproject.toml": "01ce32de8321ab2c34d7fcbb60c73ed25505bdbd0eb7991033ebf03b70558d92",
     "uv.lock": "e7890237e2298525248ab49164088627b9707d7110aefe9c2c9a01f3e10a5d7b"
   },
-  "build_id": "bff909f479dc4493b4c21f70aaa2e05a0f08bb65-aarch64-candidate",
-  "server_build_id": "bff909f479dc4493b4c21f70aaa2e05a0f08bb65-aarch64-candidate",
+  "build_id": "acf36b978b5c166f0fbfee3be4d689eff3d630d3-aarch64-candidate",
+  "server_build_id": "acf36b978b5c166f0fbfee3be4d689eff3d630d3-aarch64-candidate",
   "protocol_version": 1,
   "api_version": "1.0.0",
-  "openpilot_commit": "bff909f479dc4493b4c21f70aaa2e05a0f08bb65",
+  "openpilot_commit": "acf36b978b5c166f0fbfee3be4d689eff3d630d3",
   "arch": "aarch64",
   "token_rule": "0.2.0",
   "inputs_sha256": {
@@ -223,7 +223,7 @@
     "log.capnp": "411650c24c5fa9706e34b974dcc512b0040dbbf49d648c39944283389c3f8d1e"
   },
   "files_sha256": {
-    "carrot-web": "710a41b436401553a9d40805aa2c52f0f870f96f56eca2abf2f32f64fa7fc60b",
+    "carrot-web": "83912b6049e03da5d65823dbad045e1b3032d19ccd7457b15588128580d6bbd9",
     "carrot-collector": "3ea8647dcfdcce813767a2efdd00c0824162e9ce1a2b2e03acf749e281ccc800",
     "carrot-vision": "7cd64fc75e772697d8043ff3472d8e7b533d7a13302d82535d9260b36adc0d3c",
     "handoff.html": "a114067e9e73216d12f8bf253a9373dd9f441fbc3c4cf1b04f34a8e028784810",
