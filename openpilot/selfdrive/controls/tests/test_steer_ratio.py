@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from openpilot.common.control_io import ControlIO, Tuning
 from openpilot.selfdrive.controls.lib.steer_ratio import resolve_vehicle_model_steer_ratio
 from openpilot.selfdrive.controls.lib.lateral_readiness import LateralStartupGate, lateral_vehicle_parameters
 
@@ -28,8 +29,9 @@ def test_invalid_custom_ratio_uses_live_scaling(invalid_custom):
   assert resolve_vehicle_model_steer_ratio(14.75, 80.0, invalid_custom) == pytest.approx(11.8)
 
 
+@pytest.mark.parametrize("use_worker", [False, True])
 @pytest.mark.parametrize("is_vw_meb", [False, True])
-def test_controlsd_applies_live_setting_changes_to_vehicle_model(is_vw_meb):
+def test_controlsd_applies_live_setting_changes_to_vehicle_model(is_vw_meb, use_worker):
   # Execute the production state_control prefix through VM.update_params.
   # This covers the actual setting reads and wiring without hardware/IPC.
   path = Path(__file__).parents[1] / "controlsd.py"
@@ -51,17 +53,30 @@ def test_controlsd_applies_live_setting_changes_to_vehicle_model(is_vw_meb):
 
     def all_checks(self, _services):
       return True
-  updates = []
+  updates, geometry = [], []
+  now = [0.]
+  io = ControlIO(lambda: now[0])
+  source = SimpleNamespace(get_float=settings.__getitem__)
+  params = Tuning(io, source, floats=("SteerRatioRate", "CustomSR")) if use_worker else source
   instance = SimpleNamespace(is_vw_meb=is_vw_meb,
                              lateral_startup=LateralStartupGate(ready=True),
                              CP=SimpleNamespace(steerRatio=15.0),
                              sm=Messages(carState=SimpleNamespace(), liveParameters=live),
-                             params=SimpleNamespace(get_float=lambda key: settings[key]),
-                             VM=SimpleNamespace(update_params=lambda stiff, sr: updates.append((stiff, sr))))
+                             params=params,
+                             VM=SimpleNamespace(update_geometry=geometry.append,
+                                                update_params=lambda stiff, sr: updates.append((stiff, sr))))
   for custom, rate, learned, expected in [(0, 100, 14.97, 14.97), (159, 30, 14.97, 15.9),
                                          (200, 30, 14.97, 20.0), (0, 30, 14.97, 4.491),
                                          (0, 100, 15.1, 15.1), (0, 0, 15.1, 15.1)]:
+    previous = settings.copy()
     settings.update(CustomSR=custom, SteerRatioRate=rate)
+    if use_worker:
+      now[0] += .11
+      io.service()
+      assert io.errors == 0
+      assert all(params.get_float(key) == value for key, value in previous.items())
+      params.begin_frame()
     live.steerRatio = learned
     namespace["state_control"](instance)
+    assert geometry[-1] == 0.0
     assert updates[-1] == pytest.approx((0.69, expected))
