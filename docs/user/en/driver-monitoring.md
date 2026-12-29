@@ -1,6 +1,6 @@
 # Driver monitoring
 
-A background worker reads Bluetooth attention commands. Driver monitoring still checks whether each command is current. Attention thresholds and monitoring settings are unchanged.
+Driver monitoring checks the timestamp and validity of each Bluetooth attention command. It ignores expired commands and commands received while monitoring is off or the input is invalid. Warning thresholds and monitoring settings are unchanged.
 
 Selecting Off, A or B for [lead prediction fusion](radar.md#first-lead-prediction) leaves driver monitoring settings unchanged.
 
