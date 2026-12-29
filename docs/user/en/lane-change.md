@@ -1,5 +1,7 @@
 # Understanding Lane Changes
 
+A background worker reads lane change commands and turn signal status. The control loop still checks driver input and eligibility on each cycle. A delayed command may expire before it can run. After you change a setting, the previous value may apply briefly.
+
 Open **General ATC** and **Stock Navi ATC** from **ATC · Auto Turn** on the first settings screen. Ordinary lane-change torque, delay, lane-line and BSD settings remain under **Driving → Steering → Lane Change**. Moving the menus does not change saved values or defaults.
 
 ATC can use Mapbox routes and turn instructions together with Waze speed limits and camera alerts. A connected Carrot navigator takes priority for speed and route guidance, even when its route is empty. If Mapbox instructions become unavailable, their ATC turn guidance is cleared while Waze speed information remains available.
