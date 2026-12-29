@@ -1,6 +1,6 @@
 # 운전자 감시
 
-[앞차 신경예측융합](radar.md#first-lead-prediction)을 끄거나 A·B를 선택해도 운전자 감시 설정은 바뀌지 않습니다. 움직이는 앞차에 접근할 때 적용하는 위험 계수 보정도 운전자 주의 경고와 별개로 작동합니다.
+[앞차 신경예측융합](radar.md#first-lead-prediction)을 끄거나 A·B를 선택해도 운전자 감시 설정은 바뀌지 않습니다.
 
 [Tesla 사각지대 알림](tesla.md#automatic-cruise-speed)은 운전자 감시를 대체하지 않습니다. 정차 중 추가 알림을 꺼도 운전자 주의 경고는 유지됩니다.
 
