@@ -405,9 +405,6 @@ class LongitudinalPlanner:
       self.fusion_trial = None
       self.fusion_extra, self.fusion_track = 0., None
     options = dict(
-      fusion_mode=0,
-      model_leads=(sm['modelV2'].leadsV3 if self.fusion_mode and sm.valid['modelV2'] and sm.alive['modelV2']
-                   and sm.valid['radarState'] and sm.alive['radarState'] else None),
       personality=sm['selfdriveState'].personality,
       prev_accel_constraint=prev_accel_constraint,
       jerk_factor=carrot.jerk_factor,
@@ -424,10 +421,12 @@ class LongitudinalPlanner:
       ),
       lead_track_frames=lead_track_frames,
       measured_a_ego=sm['carState'].aEgo,
-      lead_anticipation_enabled=(
-        not reset_state and not force_slow_decel and not self.output_should_stop
+      moving_lead_enabled=(
+        self.CP.openpilotLongitudinalControl and sm['carControl'].longActive
+        and not reset_state and not force_slow_decel and not self.output_should_stop
         and not sm['carState'].gasPressed and not sm['carState'].brakePressed
-        and not carrot.lane_change_active
+        and sm.all_checks(service_list=['carControl', 'carState', 'radarState'])
+        and abs(sm.logMonoTime['radarState'] - sm.logMonoTime['carState']) <= 150_000_000
       ),
       tesla_stop_distance=(
         max(0.0, self.tesla_traffic_decision.distance - STOP_BUFFER)
@@ -439,6 +438,8 @@ class LongitudinalPlanner:
     if isolated:
       # The reference alone advances dynamic headway and longitudinal history.
       options['fusion_mode'] = self.fusion_mode - 4
+      if sm.valid['modelV2'] and sm.alive['modelV2'] and sm.valid['radarState'] and sm.alive['radarState']:
+        options['model_leads'] = sm['modelV2'].leadsV3
       trial.update(FixedFollow(carrot, self.mpc.t_follow), reset_state, sm['radarState'], v_cruise, *trial_arrays, **options)
       self.mpc.fusion_info = dict(trial.fusion_info)
 
