@@ -4,7 +4,7 @@ const EN = {
   status_pending: "Selection saved. Checking status again.",
   title: "Driving models", internal: "Internal model", external: "External model",
   internal_help: "Used without an external GPU or when it disconnects. Restart comma to apply. Scarab and K-model Nav compile on first use.",
-  internal_saved: "Saved. Restart comma to apply.", failed: "Internal model failed to start. Using BRH.",
+  internal_saved: "Saved. Restart comma to apply.", failed: "Internal model failed to start. Using CD210.",
   help: "One choice for eGPU and Jetson. Choosing saves the next-boot selection. Reboot comma and Jetson while parked with ignition off and internet available. First use downloads files; Jetson also prepares its engine.",
   change: "Change model", close: "Close", pending_apply: "Apply after restart",
   current: "This boot", next: "Next boot", saved: "Saved. Reboot comma and Jetson to apply.",
@@ -61,7 +61,7 @@ export function renderLibrary(library, force = false) {
   const card = document.getElementById("egpuModelCard");
   const state = card && !card.hidden ? document.getElementById("egpuModelState").textContent : "";
   const internal = library.internal_models;
-  const current = library.internal || "BRH";
+  const current = library.internal || "CD210";
   const next = internal?.[library.internal_selected];
   const branchDefault = internal?.[library.internal_default];
   const follow = Boolean(branchDefault && library.internal_follow_branch);

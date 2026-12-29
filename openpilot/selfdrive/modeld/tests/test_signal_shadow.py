@@ -101,7 +101,9 @@ def test_modeld_keeps_original_artifact_and_output():
 
 
 @pytest.mark.parametrize('external_ready,external_requested', [(True, True), (False, True), (False, False)])
-def test_standby_preserves_internal_model_without_spawning_comparison(external_ready, external_requested):
+def test_standby_preserves_internal_model_without_spawning_comparison(external_ready, external_requested, monkeypatch, tmp_path):
+  from openpilot.selfdrive.modeld.internal_model import load as load_internal
+  monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   tree = ast.parse((Path(__file__).parents[1] / 'modeld.py').read_text())
   statement = next(n for n in ast.walk(tree) if isinstance(n, ast.Assign)
                    and any(isinstance(t, ast.Name) and t.id == 'small_model' for t in n.targets))
@@ -109,7 +111,7 @@ def test_standby_preserves_internal_model_without_spawning_comparison(external_r
   def model_state(*args, **kwargs):
     calls.append((args, kwargs))
     return 'internal'
-  scope = {'ModelState': model_state, 'vipc_client_main': SimpleNamespace(width=1344, height=760),
+  scope = {'load_internal': load_internal, 'ModelState': model_state, 'vipc_client_main': SimpleNamespace(width=1344, height=760),
            'model': object() if external_ready else None, 'USBGPU': external_requested,
            'usbgpu_model_loaded': external_ready}
   exec(compile(ast.fix_missing_locations(ast.Module(body=[statement], type_ignores=[])), '<standby>', 'exec'), scope)

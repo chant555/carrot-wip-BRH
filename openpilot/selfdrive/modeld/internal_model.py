@@ -1,4 +1,4 @@
-"""Prepare the selected internal model once at startup. BRH stays available independently."""
+"""Prepare the selected internal model once at startup. CD210 stays available independently."""
 import hashlib
 import os
 from pathlib import Path

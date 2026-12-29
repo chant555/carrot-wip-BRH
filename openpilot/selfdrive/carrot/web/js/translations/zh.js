@@ -31,7 +31,7 @@ window.CarrotTranslations.register("zh", {
     model_library_internal: "内部模型",
     model_library_internal_help: "外部设备未连接或断开时使用。重启 comma 后生效，首次使用 Scarab 或 K-model Nav 需要编译。",
     model_library_internal_saved: "已保存，重启 comma 后生效",
-    model_library_failed: "内部模型启动失败，正在使用 BRH",
+    model_library_failed: "内部模型启动失败，正在使用 CD210",
     model_library_noo: "支持 NOO",
     model_library_no_noo: "不支持 NOO",
     model_library_save: "保存，下次重启生效",

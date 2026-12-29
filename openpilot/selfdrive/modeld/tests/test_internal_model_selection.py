@@ -7,48 +7,42 @@ from openpilot.common import big_model_catalog as catalog
 from openpilot.selfdrive.modeld import internal_model, cheddar_model, cheddar_runtime
 
 
-def test_internal_default_is_scarab_with_brh_fallback(monkeypatch, tmp_path):
-  # C4 local: this branch defaults to Scarab and keeps BRH in the 'cd210' fallback slot.
+def test_internal_default_is_cd210_with_cd210_fallback(monkeypatch, tmp_path):
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
-  assert catalog.DEFAULT_INTERNAL == 'scarab'
-  assert catalog.internal_id(pending=True) == 'scarab'
-  # Without this boot's frozen record, the running boot keeps BRH.
+  assert catalog.DEFAULT_INTERNAL == 'cd210'
+  assert catalog.internal_id(pending=True) == 'cd210'
+  # Without this boot's frozen record, the running boot keeps CD210.
   assert catalog.internal_id() == 'cd210'
   (tmp_path / 'boot-selection.json').write_text('{corrupt')
   assert catalog.internal_id() == 'cd210'
   (tmp_path / 'boot-selection.json').unlink()
   catalog.freeze_boot()
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'cd210'
   catalog.internal_failed()
   assert catalog.internal_id() == 'cd210'
-  assert catalog.internal_id(pending=True) == 'scarab'
-  assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'BRH'
+  assert catalog.internal_id(pending=True) == 'cd210'
+  assert internal_model.INTERNAL_MODEL_NAME == catalog.INTERNAL['cd210'] == 'CD210'
   path = Path(__file__).parents[1] / 'models/driving_supercombo.onnx'
   with path.open('rb') as stream:
-    assert hashlib.file_digest(stream, 'sha256').hexdigest() == '433f85f956837606ad1f1cbee4aa7e2158ad23c768dea914b20436c97232741b'
+    assert hashlib.file_digest(stream, 'sha256').hexdigest() == 'f73a9e535523d5e9acb9e642c64e33d631825dc8ba74123757d107cedd047bb5'
 
 
 def test_internal_selection_is_independent_and_frozen(monkeypatch, tmp_path):
   monkeypatch.setenv('CARROT_BIG_MODEL_DIR', str(tmp_path))
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
   catalog.freeze_boot()
-  catalog.select_internal('cd210')
+  catalog.select_internal('scarab')
   catalog.select('springbock')
   assert catalog.freeze_boot() == 'n16'
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'cd210'
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'second')
   assert catalog.freeze_boot() == 'springbock'
-  assert catalog.internal_id() == 'cd210'
+  assert catalog.internal_id() == 'scarab'
   catalog.select('light-speed-2')
-  assert catalog.internal_id(pending=True) == 'cd210'
+  assert catalog.internal_id(pending=True) == 'scarab'
   with pytest.raises(ValueError):
     catalog.select_internal('../model')
-  catalog.select_internal('scarab')
-  assert catalog.internal_id() == 'cd210'
-  monkeypatch.setattr(catalog, 'boot_id', lambda: 'third')
-  assert catalog.freeze_boot() == 'light-speed-2'
-  assert catalog.internal_id() == 'scarab'
   monkeypatch.setattr(cheddar_model, 'CheddarModelState', lambda w, h, path, *, model: (w, h, path, model))
   assert internal_model.load(1344, 760, None, enable_shadow=True) == (1344, 760, internal_model.artifact_for('scarab'), 'scarab')
   catalog.select_internal('cd210')
@@ -83,7 +77,7 @@ def test_k_model_internal_only(monkeypatch, tmp_path):
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'first')
   catalog.freeze_boot()
   catalog.select_internal('k-model')
-  assert catalog.internal_id() == 'scarab'
+  assert catalog.internal_id() == 'cd210'
   assert model_library.status()['internal_noo'] == ['k-model']
   monkeypatch.setattr(catalog, 'boot_id', lambda: 'second')
   assert catalog.freeze_boot() == 'n16'

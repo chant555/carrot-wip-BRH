@@ -330,9 +330,9 @@ SSID·비밀번호 변경 때문에 SD카드를 꺼낼 필요는 없습니다. P
 ### 주행 모델 선택 (`carrot-wip`)
 
 도구의 **모델 변경**에서 내부 모델과 외부 모델을 따로 선택하면 자동으로 저장됩니다.
-내부 모델은 Scarab, BRH(비알에이치 내장 모델), K-model Nav 중에서 선택합니다. 기본값은 Scarab입니다. 외부 장치가 없거나 연결이 끊기면 내부 모델을 사용합니다.
-내부 모델만 바꿀 때는 주차 후 콤마만 재부팅하세요. Scarab과 K-model Nav는 처음에 컴파일 시간이 걸리며 준비에 실패하면 이번 부팅에는 BRH를 사용합니다.
-BRH 전용 신호등 관찰 기능은 Scarab과 K-model Nav에서 동작하지 않습니다.
+`carrot-wip-CD21`에서는 내부 모델로 CD210(기본값), Scarab, K-model Nav를 선택할 수 있습니다. 외부 장치가 없거나 연결이 끊기면 내부 모델을 사용합니다.
+내부 모델을 바꾼 뒤에는 주차 후 콤마를 재부팅합니다. Scarab과 K-model Nav는 처음에 컴파일 시간이 걸립니다. 준비에 실패한 경우 해당 부팅에서는 CD210을 사용합니다.
+신호등 비교 관찰 기능은 Scarab과 K-model Nav에서는 동작하지 않습니다.
 
 외부 모델은 eGPU와 Jetson이 공유하며 N16 Nav(기본값), Flip Flop, Light speed, Light speed 2, Springbock, Springbock NOO v8 중 선택합니다.
 

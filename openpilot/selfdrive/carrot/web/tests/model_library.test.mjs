@@ -30,7 +30,7 @@ test('internal changes leave the shared selection alone and survive inventory re
   const old = { document: globalThis.document, postJson: globalThis.postJson };
   t.after(() => Object.assign(globalThis, old));
   const { root, editor } = setupDocument();
-  const library = { ...data, internal: 'BRH', internal_models: { cd210: 'BRH', scarab: 'Scarab' },
+  const library = { ...data, internal: 'CD210', internal_models: { cd210: 'CD210', scarab: 'Scarab' },
     internal_effective: 'cd210', internal_selected: 'cd210' };
   let finish;
   globalThis.postJson = async (_, body) => {
@@ -48,18 +48,18 @@ test('internal changes leave the shared selection alone and survive inventory re
   finish({ library: { ...library, internal_selected: 'scarab' } });
   await saving;
   assert.deepEqual(selects().map(x => x.value), ['flip-flop', 'scarab']);
-  assert.match(root.querySelector('p').textContent, /BRH → Scarab/);
+  assert.match(root.querySelector('p').textContent, /CD210 → Scarab/);
 });
 test('K-model Nav is an independent NOO internal choice', t => {
   const old = globalThis.document;
   t.after(() => { globalThis.document = old; });
   const { editor } = setupDocument();
-  renderLibrary({ ...data, internal: 'BRH', internal_models: { cd210: 'BRH', 'k-model': 'K-model Nav' },
+  renderLibrary({ ...data, internal: 'CD210', internal_models: { cd210: 'CD210', 'k-model': 'K-model Nav' },
     internal_selected: 'k-model', internal_noo: ['k-model'] });
   const [external, local] = editor.children.filter(x => x.tag === 'label').map(x => x.querySelector('select'));
   assert.equal(local.value, 'k-model');
   assert.equal(external.value, 'flip-flop');
-  assert.deepEqual(local.children.map(x => x.textContent), ['BRH', 'K-model Nav · NOO supported']);
+  assert.deepEqual(local.children.map(x => x.textContent), ['CD210', 'K-model Nav · NOO supported']);
 });
 test('model choice distinguishes current/pending/NOO and preserves in-flight choice across polls', t => {
   const old = globalThis.document;
@@ -225,7 +225,7 @@ test('branch default and an explicit choice of the same model remain distinct', 
   const old = { document: globalThis.document, postJson: globalThis.postJson };
   t.after(() => Object.assign(globalThis, old));
   const { editor } = setupDocument();
-  const library = { ...data, internal: 'BRH', internal_models: { cd210: 'BRH', scarab: 'Scarab' },
+  const library = { ...data, internal: 'CD210', internal_models: { cd210: 'CD210', scarab: 'Scarab' },
     internal_default: 'scarab', internal_follow_branch: true, internal_selected: 'scarab' };
   const choice = () => editor.children.filter(x => x.tag === 'label')[1].querySelector('select');
   const calls = [];

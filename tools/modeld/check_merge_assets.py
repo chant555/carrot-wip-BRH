@@ -8,8 +8,15 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULTS = {'carrot-wip-brh': 'cd210', 'carrot-wip-SCR': 'scarab'}
+DEFAULTS = {'carrot-wip-brh': 'cd210', 'carrot-wip-SCR': 'scarab', 'carrot-wip-CD21': 'cd210'}
 NAMES = {'cd210': 'BRH', 'scarab': 'Scarab', 'k-model': 'K-model Nav'}
+CD21_SHA256 = 'f73a9e535523d5e9acb9e642c64e33d631825dc8ba74123757d107cedd047bb5'
+
+
+def names_for(branch):
+  return {**NAMES, 'cd210': 'CD210'} if branch == 'carrot-wip-CD21' else NAMES
+
+
 CATALOG = 'openpilot/common/big_model_catalog.py'
 MODELS = {
   'driving_supercombo.onnx': '433f85f956837606ad1f1cbee4aa7e2158ad23c768dea914b20436c97232741b',
@@ -34,8 +41,9 @@ def check_catalog(source, branch):
             values[target.id] = ast.literal_eval(stmt.value)
     if values.get('DEFAULT_INTERNAL') != DEFAULTS[branch]:
       yield f'{CATALOG}: {branch} requires DEFAULT_INTERNAL={DEFAULTS[branch]!r}'
-    if any(values.get('INTERNAL', {}).get(key) != name for key, name in NAMES.items()):
-      yield f'{CATALOG}: expected internal model slots {NAMES}'
+    names = names_for(branch)
+    if any(values.get('INTERNAL', {}).get(key) != name for key, name in names.items()):
+      yield f'{CATALOG}: expected internal model slots {names}'
   except (SyntaxError, ValueError, AttributeError, TypeError) as exc:
     yield f'{CATALOG}: cannot verify model selection ({exc})'
 
@@ -77,6 +85,8 @@ def check_tree(revision, branch):
         errors.append(f'filter=lfs: {os.fsdecode(path)!r}')
 
   for name, digest in MODELS.items():
+    if branch == 'carrot-wip-CD21' and name == 'driving_supercombo.onnx':
+      digest = CD21_SHA256
     path = 'openpilot/selfdrive/modeld/models/' + name
     if path not in files or files[path][0] != b'100644':
       errors.append(f'{path}: missing or wrong file mode')
@@ -96,7 +106,7 @@ def check_tree(revision, branch):
     for error in errors[:30]:
       print(error, file=sys.stderr)
     return False
-  print(f'PASS {branch} {tree}: {len(files)} files, no LFS, 3 pinned models, default {NAMES[DEFAULTS[branch]]}')
+  print(f'PASS {branch} {tree}: {len(files)} files, no LFS, 3 pinned models, default {names_for(branch)[DEFAULTS[branch]]}')
   return True
 
 
