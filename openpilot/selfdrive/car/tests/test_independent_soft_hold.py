@@ -228,7 +228,7 @@ def setup_full_cruise_update():
   # Preserve real state transitions; only unrelated button parsing is isolated.
   h.bluetooth_commands = NS(read=lambda **kwargs: None)
   h._lat_enabled = False
-  h.assistant_speed = NS(active=None, read=lambda **kwargs: None, finish=lambda speed: None)
+  h.assistant_speed = NS(pending=False, active=None, read=lambda **kwargs: None, finish=lambda speed: None)
   h.button_cnt = 0
   h._paddle_mode = 0
   h._prepare_buttons = lambda cs, speed, remote: (speed, 0, False)
