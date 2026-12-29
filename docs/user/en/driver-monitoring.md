@@ -1,6 +1,6 @@
 # Driver monitoring
 
-Selecting Off, A or B for [lead prediction fusion](radar.md#first-lead-prediction) leaves driver monitoring settings unchanged. The moving-lead correction operates independently of driver attention warnings.
+Selecting Off, A or B for [lead prediction fusion](radar.md#first-lead-prediction) leaves driver monitoring settings unchanged.
 
 The [Tesla blind spot advisory](tesla.md#automatic-cruise-speed) does not replace driver monitoring. Muting that advisory at rest does not mute driver attention warnings.
 

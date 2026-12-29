@@ -80,9 +80,7 @@ The setting uses `LeadNeuralPredictFusion`. On first startup after the update, t
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
 - `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
 
-The moving-lead correction can operate in all three modes. When radar reliably tracks a moving primary lead and the gap is closing, the factor rises from 0.80 to at most 0.90 at prediction points limited by that lead. Pedal input or a lane change disables the correction. This changes the planning cost, with no fixed percentage change in braking or distance.
-
-In A and B, the reference and neural prediction use the same correction rule. Fusion can request more braking based on the difference between those plans. The 0.08 m/s² cap applies only to that extra request.
+Both operating branches keep the following risk factor at 0.80 in Off, A and B. The increase to 0.90 when closing on a moving lead has been removed. The planner continues to account for distance and relative speed.
 
 Only `OFF` enables the extra radar braking margin. When openpilot is already braking behind the same radar lead and the gap is shorter than the target and still shrinking, it can add up to 0.45 m/s² of deceleration. This margin is inactive during stock cruise or Parallax control.
 
