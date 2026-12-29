@@ -2,6 +2,8 @@
 
 [한국어](../ko/buttons-presets.md)
 
+On the 2021 Hyundai Elantra (`CN7`), both the vehicle state reader and Panda read cruise buttons from the four-byte `CLU11` instrument cluster message, even if another button signal is present. The electric Hyundai Casper keeps its existing button source.
+
 > [!NOTE]
 > This is the canonical English user guide maintained with the `carrot-wip` code. When user-visible behavior changes, update this document together with the related code and tests.
 
