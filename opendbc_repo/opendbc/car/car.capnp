@@ -283,7 +283,7 @@ struct CarState {
   blinkerLever @102 :UInt8;           # turn-signal lever position: 0 released, 1 one-touch (half) detent, 2 latched
   blinkerLamp @103 :UInt8;            # turn-signal lamp right now (no hold): 0 dark, 1 left lit, 2 right lit
 
-  independentSoftHoldReady @152 :Bool; # vehicle control startup complete; independent of cruise main/button state (C4 local; was @113, then @120, then @133, then @142, then @148, then @149, @150 and @151)
+  independentSoftHoldReady @156 :Bool; # vehicle control startup complete; independent of cruise main/button state (C4 local; was @113, then @120, then @133, then @142, then @148, then @149, @150, @151 and @152)
   vehicleGps @104 :VehicleGps;
   autoTurnSignalDirection @105 :UInt8; # automatic ownership, including an unconfirmed cancellation tail
   autoTurnSignalStatus @106 :Text;
@@ -333,6 +333,10 @@ struct CarState {
   parallaxAutoState @149 :UInt8; # 0 idle, 1 section, 2 off, 3 crossing, 4 curve, 5 stopped lead, 6 ready. Does not engage cruise.
   parallaxCrossingTrackId @150 :Int32 = -1; # radar identity bound at the stopped red light, or -1 for no lead
   teslaWheelLaneEvent @151 :Int64; # signed boot ns: negative left, positive right; 0 absent
+  kickLaneRequest @152 :UInt8; # 0 none, 1/2 explicit left/right remote tap, 3 admitted right TBT
+  kickLaneRequestMonoTime @153 :UInt64; # monotonic ns, last matching submitted output
+  kickIndicatorMask @154 :UInt8; # persisted isolation only, never steering permission
+  kickIndicatorMaskMonoTime @155 :UInt64;
 
   struct VehicleNaviExitPoint {
     source @0 :UInt8; # 1 stub (0x09A/0x4B5 branch point), 2 taper (0x094 ptype 16 lane zone start)

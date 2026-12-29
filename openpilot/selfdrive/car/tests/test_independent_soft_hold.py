@@ -355,7 +355,8 @@ def test_automatic_cruise_keeps_upstream_twenty_second_timer_independent_of_spee
 @pytest.mark.parametrize('parallax_state', [0, 1, 2])
 def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, direction, parallax_state):
   state = car.CarState(independentSoftHoldReady=ready, autoTurnSignalDirection=direction, parallaxAutoState=parallax_state, parallaxCrossingTrackId=47,
-                       tbtRightRearBlocked=True, laneLineInfoMonoTime=123456789)
+                       tbtRightRearBlocked=True, laneLineInfoMonoTime=123456789,
+                       kickLaneRequest=3, kickLaneRequestMonoTime=789, kickIndicatorMask=2, kickIndicatorMaskMonoTime=456)
   with car.CarState.from_bytes(state.to_bytes()) as decoded:
     assert decoded.independentSoftHoldReady == ready
     assert decoded.parallaxCrossingTrackId == 47
@@ -363,8 +364,12 @@ def test_independent_hold_schema_roundtrip_does_not_alias_auto_indicator(ready, 
     assert decoded.autoTurnSignalDirection == direction
     assert decoded.tbtRightRearBlocked
     assert decoded.laneLineInfoMonoTime == 123456789
+    assert (decoded.kickLaneRequest, decoded.kickLaneRequestMonoTime) == (3, 789)
+    assert (decoded.kickIndicatorMask, decoded.kickIndicatorMaskMonoTime) == (2, 456)
   # Keep the previous hold bit compatible with recorded CarState messages.
-  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 152
+  assert car.CarState.schema.fields['independentSoftHoldReady'].proto.ordinal.explicit == 156
+  for ordinal, name in enumerate(('kickLaneRequest', 'kickLaneRequestMonoTime', 'kickIndicatorMask', 'kickIndicatorMaskMonoTime'), start=152):
+    assert car.CarState.schema.fields[name].proto.ordinal.explicit == ordinal
   assert car.CarState.schema.fields['teslaWheelLaneEvent'].proto.ordinal.explicit == 151
   assert car.CarState.schema.fields['parallaxCrossingTrackId'].proto.ordinal.explicit == 150
   assert car.CarState.schema.fields['independentSoftHoldReady'].proto.slot.offset == 1827
