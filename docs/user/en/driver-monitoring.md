@@ -1,5 +1,7 @@
 # Driver monitoring
 
+Selecting Off, A or B for [lead prediction fusion](radar.md#first-lead-prediction) leaves driver monitoring settings unchanged. The moving-lead correction operates independently of driver attention warnings.
+
 The [Tesla blind spot advisory](tesla.md#automatic-cruise-speed) does not replace driver monitoring. Muting that advisory at rest does not mute driver attention warnings.
 
 Selecting Parallax steering in [Carrot Cruise Mode](cruise-gap.md#carrot-cruise) leaves the existing driver monitoring and disengagement rules in effect. Driver monitoring continues when driver steering or an active lane change returns steering to the normal path. The green Carrot label alone does not identify which steering path is active.
