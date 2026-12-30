@@ -80,15 +80,15 @@ In **Settings → Vehicle & Hardware → Radar → Lead Neural Prediction Fusion
 
 The setting uses `LeadNeuralPredictFusion`. On first startup after the update, the previous OFF, A or B selection from `ModelLeadFusionMode` carries over unless the new key already has a value.
 
-- `OFF` (0, default) keeps the radar prediction, second-lead selection and late acceleration trimming.
+- `OFF` (0, default) keeps radar prediction and second-lead selection.
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
 - `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
 
-Both operating branches keep the following risk factor at 0.80 in Off, A and B. The increase to 0.90 when closing on a moving lead has been removed. The planner continues to account for distance and relative speed.
+In Off, A and B, the risk factor can rise from 0.80 to 0.90 when the car closes on a moving lead that radar tracks reliably and that limits the planned speed.
 
 Only `OFF` enables the extra radar braking margin. When openpilot is already braking behind the same radar lead and the gap is shorter than the target and still shrinking, it can add up to 0.45 m/s² of deceleration. This margin is inactive during stock cruise or Parallax control.
 
-Both experimental modes require matching vision and radar observations of the first lead. Extra deceleration is limited to 0.08 m/s². They disable late acceleration trimming, so acceleration may persist longer when the gap starts to close. Choose `OFF` and restart to restore the default behavior.
+Both experimental modes require matching vision and radar observations of the first lead. Lead prediction fusion adds at most 0.08 m/s² of deceleration. Choose `OFF` and restart to restore the default behavior.
 
 <a id="corner-radar"></a>
 ## Corner radar

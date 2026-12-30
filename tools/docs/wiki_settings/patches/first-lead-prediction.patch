@@ -2,7 +2,7 @@
 +++ b/EN-First-Lead-Neural-Prediction-Fusion.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="e876eea3ca6272680a01dfe4737aa36416e608d8771bee27703468a0460c3f9b" reviewed-at="2026-12-30T05:45:37+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### Behavior
 +
@@ -12,13 +12,13 @@
 +<!-- CARROT:SECTION:BEGIN USAGE -->
 +### Usage
 +
-+Change while parked and restart. Both experimental modes disable late acceleration trimming. Select OFF and restart to restore it.
++Change the setting while parked and restart. Select OFF and restart to return to radar prediction.
 +<!-- CARROT:SECTION:END USAGE -->
 --- a/KO-첫-앞차-신경예측융합.md
 +++ b/KO-첫-앞차-신경예측융합.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="e876eea3ca6272680a01dfe4737aa36416e608d8771bee27703468a0460c3f9b" reviewed-at="2026-12-30T05:45:37+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### 동작
 +
@@ -28,13 +28,13 @@
 +<!-- CARROT:SECTION:BEGIN USAGE -->
 +### 사용
 +
-+정차 후 변경하고 재시동합니다. 두 시험 모드에서는 후반 가속 보정이 꺼집니다. 이 보정을 복원하려면 OFF를 선택하고 재시동합니다.
++정차 후 설정을 변경하고 재시동합니다. 레이더 기반 예측으로 돌아가려면 OFF를 선택하고 재시동합니다.
 +<!-- CARROT:SECTION:END USAGE -->
 --- a/ZH-第一前车神经预测融合.md
 +++ b/ZH-第一前车神经预测融合.md
 @@ -31 +31,12 @@
 -<!-- CARROT:REVIEW reviewed-for="" -->
-+<!-- CARROT:REVIEW reviewed-for="284992382e531900d15b1053877dc36c1c810f010dbbe8bde3bb8dcdc0cc60e6" reviewed-at="2026-12-17T14:39:28+00:00" -->
++<!-- CARROT:REVIEW reviewed-for="e876eea3ca6272680a01dfe4737aa36416e608d8771bee27703468a0460c3f9b" reviewed-at="2026-12-30T05:45:37+00:00" -->
 +<!-- CARROT:SECTION:BEGIN BEHAVIOR -->
 +### 工作原理
 +
@@ -44,5 +44,5 @@
 +<!-- CARROT:SECTION:BEGIN USAGE -->
 +### 使用方法
 +
-+请停车后更改并重新启动。两种试验模式都会关闭加速末段修正。选择 OFF 并重新启动即可恢复。
++请停车后更改并重新启动。选择 OFF 并重新启动即可恢复雷达预测。
 +<!-- CARROT:SECTION:END USAGE -->
