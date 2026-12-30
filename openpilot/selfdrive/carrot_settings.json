@@ -4059,7 +4059,7 @@
       "group": "레이더설정",
       "name": "LeadNeuralPredictFusion",
       "title": "앞차 신경예측융합",
-      "descr": "레이더와 영상 신경망으로 앞차의 속도 변화를 예측\nOFF · 레이더 기반 예측 유지\nA · 앞차가 더 가까이 멈춘다고 보는 쪽 선택\nB · 차간 여유에 따라 두 예측 혼합\nA와 B는 시험 모드입니다. 정차 후 변경하고 재시동하십시오.",
+      "descr": "레이더와 영상 신경망으로 앞차의 속도 변화를 예측\nOFF · 레이더 기반 예측 유지\nA · 앞차가 더 가까이 멈춘다고 보는 쪽 선택\nB · 차간 여유에 따라 두 예측 혼합\nA·B(시험용) · 정차 후 변경하고 재시동하십시오.",
       "egroup": "RADAR",
       "etitle": "Lead Neural Prediction Fusion",
       "edescr": "Radar and a vision neural network predict changes in lead speed.\nOFF · Keep the radar prediction\nA · Choose the more conservative prediction\nB · Blend based on available stopping space\nA and B are experimental. Change while parked and restart.",
