@@ -13,7 +13,7 @@ STOP_SPEED = 0.05
 MOVING_SPEED = 0.10
 STOP_CONFIRM_TIME = 0.2
 APPROACH_ACCEL = -0.5
-STOP_LOWER_BAND = 0.0  # Keep the approach band unchanged through StopReq and hold.
+STOP_LOWER_BAND = 0.04  # Observed on Ioniq 5 PE from approach through hold. Normal driving stays at zero.
 
 
 class StopPhase(StrEnum):

@@ -39,7 +39,7 @@ def test_normal_stop_keeps_zero_request_without_toggle():
   controller = CanfdStopping()
   for tick in range(150):
     cmd = step(controller, speed=max(0, 0.6 - tick * DT * 0.4), held=tick >= 80)
-    assert (cmd.stop_req, cmd.raw, cmd.value, cmd.lower) == (1, 0., 0., 0.0)
+    assert (cmd.stop_req, cmd.raw, cmd.value, cmd.lower) == (1, 0., 0., 0.04)
   assert controller.phase == StopPhase.held
 
 
@@ -129,7 +129,8 @@ def send(camera, controller, CS, *, enabled=True, override=False, stopping=True,
   packed = int.from_bytes(msg[1], "little")
   if controller is not None:
     assert msg[1][7] == 0
-    assert msg[1][22] & 0x3F == 0  # No lower-band step, including independent soft hold.
+    # The lower band is 2 counts (0.04) from approach through hold, including soft hold.
+    assert msg[1][22] & 0x3F == (0 if controller.phase == StopPhase.idle else 2)
     assert values["InfoDisplay"] == 0
   assert packed >> 74 & 7 == values["InfoDisplay"]
   assert packed >> 184 & 3 == values["StopReq"]
@@ -261,7 +262,7 @@ def test_default_controller_keeps_stop_request_during_persistent_motion(camera, 
   assert values["StopReq"] == 1
   assert values["aReqRaw"] == pytest.approx(0.)
   assert values["InfoDisplay"] == values["ZEROS_7"] == 0
-  assert values["AccelLimitBandLower"] == pytest.approx(0.0)
+  assert values["AccelLimitBandLower"] == pytest.approx(0.04)
   initial = controller.canfd_stopping
   for _ in range(170):
     send(camera, controller.canfd_stopping, cs)
@@ -270,7 +271,7 @@ def test_default_controller_keeps_stop_request_during_persistent_motion(camera, 
 
 
 @pytest.mark.parametrize("camera", [True, False])
-def test_packed_lower_band_stays_zero_across_stop_and_release(camera):
+def test_packed_lower_band_follows_stop_phase_and_clears_on_release(camera):
   cs = make_cs()
   controller = CanfdStopping()
   for speed, stopping, held, phase, request in (
@@ -288,13 +289,29 @@ def test_packed_lower_band_stays_zero_across_stop_and_release(camera):
     values = send(camera, controller, cs, stopping=stopping)
     assert controller.phase == phase
     assert values["StopReq"] == request
-    assert values["AccelLimitBandLower"] == 0.0
+    assert values["AccelLimitBandLower"] == (0.0 if phase == StopPhase.idle else 0.04)
     if request:
       assert values["aReqRaw"] == values["aReqValue"] == 0.0
 
 
 @pytest.mark.parametrize("camera", [True, False])
-def test_packed_scc_stop_acceleration_zero_display_fields_and_zero_band(camera):
+@pytest.mark.parametrize("cancel", ["release", "brake", "disable"])
+def test_approach_lower_band_clears_before_stop_request(camera, cancel):
+  cs = make_cs()
+  cs.out.vEgo = cs.out.vEgoRaw = 2.
+  cs.out.wheelSpeeds = SimpleNamespace(fl=2., fr=2., rl=2., rr=2.)
+  controller = CanfdStopping()
+  approach = send(camera, controller, cs)
+  assert controller.phase == StopPhase.approach
+  assert (approach["StopReq"], approach["AccelLimitBandLower"]) == (0, 0.04)
+  cs.out.brakePressed = cancel == "brake"
+  cleared = send(camera, controller, cs, enabled=cancel != "disable", stopping=cancel != "release")
+  assert controller.phase == StopPhase.idle
+  assert (cleared["StopReq"], cleared["AccelLimitBandLower"]) == (0, 0.0)
+
+
+@pytest.mark.parametrize("camera", [True, False])
+def test_packed_scc_stop_zero_acceleration_and_display_fields_with_ioniq_lower_band(camera):
   controller = CanfdStopping()
   values = send(camera, controller, make_cs())
   assert values["ACCMode"] == 1
@@ -302,7 +319,7 @@ def test_packed_scc_stop_acceleration_zero_display_fields_and_zero_band(camera):
   assert values["aReqRaw"] == pytest.approx(0.)
   assert values["aReqValue"] == pytest.approx(0.)
   assert values["InfoDisplay"] == values["ZEROS_7"] == 0
-  assert values["AccelLimitBandLower"] == pytest.approx(0.0)
+  assert values["AccelLimitBandLower"] == pytest.approx(0.04)
 
 
 @pytest.mark.parametrize("camera", [True, False])
@@ -458,7 +475,7 @@ def test_stop_upper_increase_waits_one_packet_without_delaying_stop(camera, prev
   assert second['JerkUpperLimit'] == 2.
   assert first['aReqRaw'] == second['aReqRaw'] == 0.
   assert first['aReqValue'] == second['aReqValue'] == 0.
-  assert first['AccelLimitBandLower'] == second['AccelLimitBandLower'] == 0.0
+  assert first['AccelLimitBandLower'] == second['AccelLimitBandLower'] == 0.04
 
 
 @pytest.mark.parametrize('camera', [True, False])
