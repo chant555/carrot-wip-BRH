@@ -6,7 +6,7 @@ from opendbc.can import CANPacker, CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.hyundai import carcontroller
 from opendbc.car.hyundai.hyundaicanfd import create_acc_control, create_acc_control_scc2
-from opendbc.car.hyundai.stopping import CanfdStopping, StopPhase, DT, ENTRY_SPEED, STOP_LOWER_BAND
+from opendbc.car.hyundai.stopping import CanfdStopping, StopPhase, DT, ENTRY_SPEED
 from opendbc.car.hyundai.values import CAR, HyundaiFlags
 
 
@@ -39,7 +39,7 @@ def test_normal_stop_keeps_zero_request_without_toggle():
   controller = CanfdStopping()
   for tick in range(150):
     cmd = step(controller, speed=max(0, 0.6 - tick * DT * 0.4), held=tick >= 80)
-    assert (cmd.stop_req, cmd.raw, cmd.value, cmd.lower) == (1, 0., 0., STOP_LOWER_BAND)
+    assert (cmd.stop_req, cmd.raw, cmd.value, cmd.lower) == (1, 0., 0., 0.0)
   assert controller.phase == StopPhase.held
 
 
@@ -129,6 +129,7 @@ def send(camera, controller, CS, *, enabled=True, override=False, stopping=True,
   packed = int.from_bytes(msg[1], "little")
   if controller is not None:
     assert msg[1][7] == 0
+    assert msg[1][22] & 0x3F == 0  # No lower-band step, including independent soft hold.
     assert values["InfoDisplay"] == 0
   assert packed >> 74 & 7 == values["InfoDisplay"]
   assert packed >> 184 & 3 == values["StopReq"]
@@ -260,7 +261,7 @@ def test_default_controller_keeps_stop_request_during_persistent_motion(camera, 
   assert values["StopReq"] == 1
   assert values["aReqRaw"] == pytest.approx(0.)
   assert values["InfoDisplay"] == values["ZEROS_7"] == 0
-  assert values["AccelLimitBandLower"] == pytest.approx(STOP_LOWER_BAND)
+  assert values["AccelLimitBandLower"] == pytest.approx(0.0)
   initial = controller.canfd_stopping
   for _ in range(170):
     send(camera, controller.canfd_stopping, cs)
@@ -269,7 +270,31 @@ def test_default_controller_keeps_stop_request_during_persistent_motion(camera, 
 
 
 @pytest.mark.parametrize("camera", [True, False])
-def test_packed_scc_stop_acceleration_zero_display_fields_and_fixed_band(camera):
+def test_packed_lower_band_stays_zero_across_stop_and_release(camera):
+  cs = make_cs()
+  controller = CanfdStopping()
+  for speed, stopping, held, phase, request in (
+    (4., False, False, StopPhase.idle, 0),
+    (2., True, False, StopPhase.approach, 0),
+    (ENTRY_SPEED, True, False, StopPhase.request, 1),
+    (0., True, True, StopPhase.held, 1),
+    (0., True, True, StopPhase.held, 1),
+    (.3, True, False, StopPhase.request, 1),
+    (0., False, False, StopPhase.idle, 0),
+  ):
+    cs.out.vEgo = cs.out.vEgoRaw = speed
+    cs.out.wheelSpeeds = SimpleNamespace(fl=speed, fr=speed, rl=speed, rr=speed)
+    cs.canfdSccHoldActive = held
+    values = send(camera, controller, cs, stopping=stopping)
+    assert controller.phase == phase
+    assert values["StopReq"] == request
+    assert values["AccelLimitBandLower"] == 0.0
+    if request:
+      assert values["aReqRaw"] == values["aReqValue"] == 0.0
+
+
+@pytest.mark.parametrize("camera", [True, False])
+def test_packed_scc_stop_acceleration_zero_display_fields_and_zero_band(camera):
   controller = CanfdStopping()
   values = send(camera, controller, make_cs())
   assert values["ACCMode"] == 1
@@ -277,7 +302,7 @@ def test_packed_scc_stop_acceleration_zero_display_fields_and_fixed_band(camera)
   assert values["aReqRaw"] == pytest.approx(0.)
   assert values["aReqValue"] == pytest.approx(0.)
   assert values["InfoDisplay"] == values["ZEROS_7"] == 0
-  assert values["AccelLimitBandLower"] == pytest.approx(STOP_LOWER_BAND)
+  assert values["AccelLimitBandLower"] == pytest.approx(0.0)
 
 
 @pytest.mark.parametrize("camera", [True, False])
@@ -433,7 +458,7 @@ def test_stop_upper_increase_waits_one_packet_without_delaying_stop(camera, prev
   assert second['JerkUpperLimit'] == 2.
   assert first['aReqRaw'] == second['aReqRaw'] == 0.
   assert first['aReqValue'] == second['aReqValue'] == 0.
-  assert first['AccelLimitBandLower'] == second['AccelLimitBandLower'] == STOP_LOWER_BAND
+  assert first['AccelLimitBandLower'] == second['AccelLimitBandLower'] == 0.0
 
 
 @pytest.mark.parametrize('camera', [True, False])
