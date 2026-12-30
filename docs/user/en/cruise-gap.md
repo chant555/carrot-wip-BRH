@@ -386,6 +386,8 @@ In modes 2 and 3, standard steering takes over during an active lane change or d
 
 **A gray Carrot label can still accompany assisted slowing.** At 25 to below 82 km/h, NOO v8 and Parallax must both predict slowing while radar confirms the same moving lead is slowing. After at least 0.5 seconds of agreement, the system can add up to 0.35 m/s² of deceleration. This adjustment is suppressed without a lead or when pedal or steering input is detected. The forecast alone cannot select steering or request a stop.
 
+With [lead prediction fusion](radar.md) enabled, assisted slowing can add to a plan that already calls for braking. It can end immediately if the tracked lead changes or forecasts stop arriving. This assistance is unavailable with the internal model alone.
+
 For successive turns on an external route, NOO v8 checks steering return, the next instruction, distance traveled, current map and ATC direction before allowing another turn request. Check the exit and indicators yourself.
 
 Select Springbock or Springbock NOO v8 and save mode 1, 2 or 3. Park, switch off the ignition and reboot both devices with internet access. A Jetson with boot updates prepares the signed runtime and model. Mode 0 disables Parallax. Standard Springbock returns to its regular runtime after both devices reboot. With v8 selected, navigation corrections remain available in mode 0. Parallax is unavailable on N16 Nav and eGPU.
