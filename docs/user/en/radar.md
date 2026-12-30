@@ -80,6 +80,8 @@ In **Settings → Vehicle & Hardware → Radar → Lead Neural Prediction Fusion
 
 The setting uses `LeadNeuralPredictFusion`. On first startup after the update, the previous OFF, A or B selection from `ModelLeadFusionMode` carries over unless the new key already has a value.
 
+Turning off lead prediction fusion does not disable assisted slowing in [Carrot Cruise mode 3](cruise-gap.md). Fusion adjusts the plan. The external model can also reduce the final acceleration command while on standby.
+
 - `OFF` (0, default) keeps radar prediction and second-lead selection.
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
 - `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
