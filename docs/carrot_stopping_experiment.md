@@ -1,5 +1,9 @@
 # CAN FD 정지 제어: carrot-stopping 시험 및 carrot-wip 반영
 
+## 2026년 12월 30일에 세 운용 브랜치의 하한 밴드를 변경했습니다
+
+[정지 요청·유지 시 하한 밴드 변경과 로그 재생 결과](정지요청과-유지시-가속하한밴드-코덱-261230.md)에 따라 `brh`, `SCR`, `CD21`은 최초 `StopReq=1` 메시지와 정차 유지 중에도 `AccelLimitBandLower=0.00`을 보냅니다. 아래 10월 기록에 나오는 0.20은 당시 시험값입니다.
+
 ## 현재 동작: 2026-10-10 zero-aReq 시험
 
 사용자 요청으로 자동 release/retry/fallback을 제거했다. CANFD openpilot 종방향의
