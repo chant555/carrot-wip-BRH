@@ -2,6 +2,10 @@
 
 [한국어](../ko/radar.md)
 
+## How is vehicle distance displayed?
+
+The driving screen and supported external displays show one decimal place below 10 meters and round to the nearest meter at 10 meters or more. For example, 8.4 meters appears as `8.4m` and 12.4 meters as `12m`. Rounding applies only to the display. Following control still uses the original measurement.
+
 ## RAV4 2022 radar-info mode 3
 
 On the standard Konik driving screen in versions with the ARS receiver, `ShowRadarInfo=3`

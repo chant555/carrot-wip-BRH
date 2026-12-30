@@ -9,6 +9,10 @@ This page explains all **speed and deceleration settings** in the current code: 
 
 Shared camera and speed bump settings are under **Settings → Driving → Speed & Decel**. Carrot navigation ATC settings are under **Settings → Driving → Steering**. The first switch in the **Stock Navi (vNAVI)** card selects dedicated vNAVI ATC values when on and Carrot navigation ATC values when off.
 
+### Speed camera signs and remaining distance on the external cluster
+
+Supported external clusters show the posted limit and distance to the camera together. The posted limit excludes your speed adjustment and may differ from the deceleration target. If an older sender supplies only the distance, the cluster shows the camera icon and distance alone.
+
 ### Speed and distance units
 
 Turn off **Use Metric System (IsMetric)** in Device settings to show speed settings, presets, defaults, popular values and change history in mph. Distance settings use ft, or mi for settings with a longer distance range. Numeric entry and +/− adjustments use the displayed unit. Examples explicitly labeled km/h, cm or m in descriptions retain those reference units.
