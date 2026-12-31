@@ -80,15 +80,22 @@ def _make_stats_space(stats_dir: str) -> bool:
     path = Path(stats_dir) / name
     try:
       info = path.lstat()
-    except FileNotFoundError:
+    except OSError:
       continue
     if stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
       candidates.append((info.st_mtime_ns, path))
 
   # Reclaim 1% at a time to avoid scanning every file on every flush.
   batch = max(1, STATS_DIR_FILE_LIMIT // 100)
-  for _, path in sorted(candidates)[:batch]:
-    path.unlink(missing_ok=True)
+  removed = 0
+  for _, path in sorted(candidates):
+    try:
+      path.unlink()
+    except OSError:
+      continue
+    removed += 1
+    if removed >= batch:
+      break
   return len(os.listdir(stats_dir)) < STATS_DIR_FILE_LIMIT
 
 

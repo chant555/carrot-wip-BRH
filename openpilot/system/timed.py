@@ -49,7 +49,8 @@ class ClockSync:
     # /run is reset at boot. Do not reuse the same marker after an
     # unexplained clock step, even if the new date is in range.
     network = marker > 0 and marker != self.marker and -2 <= wall - marker / 1e9 <= boot + 2
-    self.marker = marker
+    if marker:
+      self.marker = marker
     gps = gps_epoch is not None and abs(wall - gps_epoch) < 10
     if network or gps:
       self.offset = wall - boot
