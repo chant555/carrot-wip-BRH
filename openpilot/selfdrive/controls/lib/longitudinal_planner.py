@@ -370,6 +370,7 @@ class LongitudinalPlanner:
       ),
       lead_track_frames=lead_track_frames,
       measured_a_ego=sm['carState'].aEgo,
+      measured_speed=sm['carState'].vEgo,
       moving_lead_enabled=(
         self.CP.openpilotLongitudinalControl and sm['carControl'].longActive
         and not reset_state and not force_slow_decel and not self.output_should_stop
