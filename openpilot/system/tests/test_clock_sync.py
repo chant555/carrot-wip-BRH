@@ -23,7 +23,11 @@ def test_offline_floor_is_not_a_clock_fix_and_a_step_needs_a_fresh_anchor(sync):
   assert build_time.saved_epoch() == wall + 7201
   assert sync.update(wall + 7211, 54, None)
   assert not sync.update(wall + 7200, 65, None)
+  build_time.NETWORK_SYNC.unlink()
   assert not sync.update(wall + 7201, 66, None)
+  build_time.NETWORK_SYNC.touch()
+  os.utime(build_time.NETWORK_SYNC, (wall + 7200, wall + 7200))
+  assert not sync.update(wall + 7202, 67, None)
 
 
 def test_only_a_matching_fix_can_confirm_the_system_clock(sync):

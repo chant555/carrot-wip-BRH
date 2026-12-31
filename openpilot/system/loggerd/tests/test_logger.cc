@@ -77,7 +77,7 @@ TEST_CASE("logger") {
   }
 }
 
-TEST_CASE("recover the next route number from retained segment directories") {
+TEST_CASE("recover the next route number from retained segment directories", "[route-records]") {
   namespace fs = std::filesystem;
   char path[] = "/tmp/route-count-XXXXXX";
   REQUIRE(mkdtemp(path) != nullptr);
