@@ -130,3 +130,23 @@ def test_local_stats_do_not_prune_through_directory_symlink(tmp_path, monkeypatc
   stats.symlink_to(target, target_is_directory=True)
   assert not statsd._make_stats_space(f"{stats}/")
   assert keep.is_file()
+
+
+def test_local_stats_skip_locked_file(tmp_path, monkeypatch):
+  from openpilot.system import statsd
+  monkeypatch.setattr(statsd, "STATS_DIR_FILE_LIMIT", 3)
+  paths = [tmp_path / f"abcdef01_{i}" for i in range(3)]
+  for i, path in enumerate(paths):
+    path.touch()
+    os.utime(path, (1000 + i, 1000 + i))
+
+  unlink = statsd.Path.unlink
+
+  def guarded_unlink(path):
+    if path == paths[0]:
+      raise PermissionError
+    unlink(path)
+
+  monkeypatch.setattr(statsd.Path, "unlink", guarded_unlink)
+  assert statsd._make_stats_space(str(tmp_path))
+  assert set(tmp_path.iterdir()) == {paths[0], paths[2]}

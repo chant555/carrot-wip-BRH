@@ -15,15 +15,17 @@ public:
   }
 
   void sample(uint64_t mono, uint64_t wall, bool valid) {
-    if (offset_ns != 0 || mono < start_ns) return;
-    if (!valid) {
+    if (mono < start_ns || mono <= last_sample_ns) return;
+    last_sample_ns = mono;
+    if (!valid || wall <= mono || wall / billion < 1704067200 || wall / billion >= 2051222400) {
+      offset_ns = 0;
       provisional = true;
       return;
     }
-    if (wall <= mono || wall / billion < 1704067200 || wall / billion >= 2051222400) return;
+    // A later GPS or network fix can step the clock again mid-route.
+    const auto reference = offset_ns ? offset_ns : initial_offset;
     offset_ns = wall - mono;
-    // The first fix may have stepped the clock before the first message.
-    const auto delta = offset_ns > initial_offset ? offset_ns - initial_offset : initial_offset - offset_ns;
+    const auto delta = offset_ns > reference ? offset_ns - reference : reference - offset_ns;
     provisional = provisional || !pending.empty() || delta >= 10 * billion;
     for (const auto &segment : pending) save(segment);
     pending.clear();
@@ -44,13 +46,14 @@ private:
     uint64_t start, end;
   };
   static constexpr uint64_t billion = 1000000000ULL;
-  uint64_t start_ns = 0, initial_offset = 0, offset_ns = 0;
+  uint64_t start_ns = 0, last_sample_ns = 0, initial_offset = 0, offset_ns = 0;
   bool provisional = false;
   std::vector<Segment> pending;
 
   void save(const Segment &s) const {
-    const auto value = std::to_string((s.start + offset_ns) / billion) + " " +
-                       std::to_string((s.end + offset_ns) / billion);
+    const auto start = (s.start + offset_ns) / billion;
+    const auto end = (s.end + offset_ns) / billion;
+    const auto value = std::to_string(start) + " " + std::to_string(end > start ? end : start + 1);
     // Optional directory metadata. An unsupported filesystem, a deleted
     // segment or a missing attribute leaves the existing mtime fallback.
 #ifdef __APPLE__
