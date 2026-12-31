@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
+from openpilot.selfdrive.controls.lib import longitudinal_decel3 as decel3
 from openpilot.selfdrive.controls.lib.longitudinal_cutout import cutout_obstacle_relief
 from openpilot.selfdrive.controls.lib.longitudinal_gap_recovery import LeadGapState, gap_reference, displayed_follow_distance
 from openpilot.selfdrive.controls.lib.longitudinal_braking_gap import LeadComfortState, braking_gap_reference, comfort_path_has_reserve
@@ -25,7 +26,7 @@ def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_d
   helpers = [node for node in tree.body if isinstance(node, ast.FunctionDef)
              and node.name in ("get_stopped_equivalence_factor", "get_safe_obstacle_distance", "desired_follow_distance", "get_a_change_cost")]
   times = np.array([10.*(i/12)**2 for i in range(13)])
-  namespace = {"np": np, "log": NS(LongitudinalPersonality=NS(standard=1)),
+  namespace = {"np": np, "decel3": decel3, "log": NS(LongitudinalPersonality=NS(standard=1)),
                    "COMFORT_BRAKE": 2.5, "STOP_DISTANCE": 6., "ACCEL_MIN": -3.5, "N": 12,
                    "T_IDXS": times, "T_DIFFS": np.diff(times, prepend=0.),
                    "FCW_IDXS": times<5., "PRED_DANGER_IDXS": (times>.2)&(times<3.),
@@ -55,13 +56,13 @@ def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_d
   if lane_change is not None:
     carrot.lane_change_gap = lane_change
     carrot.dynamicTFollowLC = .9
-  self = NS(dt=.05, lead_response_state=LeadAccelResponseState(), x0=np.array([0., 15., 0.]), source="lead0", mode=mode, max_a=1.5, cruise_min_a=-1.2,
+  self = NS(dt=.05, lead_anticipation=(decel3.LeadAnticipation(), decel3.LeadAnticipation()), lead_response_state=LeadAccelResponseState(), x0=np.array([0., 15., 0.]), source="lead0", mode=mode, max_a=1.5, cruise_min_a=-1.2,
             lead_gap_states=(LeadGapState(), LeadGapState()), lead_gap_margins=np.zeros((13,2)),
             lead_comfort_states=(LeadComfortState(), LeadComfortState()),
             params=np.zeros((13,8)), prev_a=np.zeros(13), yref=np.zeros((13,6)),
             solver=NS(set=lambda *a:None), set_weights=lambda *a,**kw:None, crash_cnt=0,
             x_sol=np.column_stack([15.*times, np.full(13,15.), np.zeros(13)]), run=lambda:None)
-  def process_lead(l):
+  def process_lead(l, need=0.):
     distance, speed = (l.dRel, l.vLead) if l.status else (50., 25.)
     return np.column_stack([distance + speed * times, np.full(13, speed)]), speed
   self.process_lead = process_lead
@@ -70,7 +71,7 @@ def run_update(*, confidence=0., mode="acc", reset=False, enabled=True, second_d
   self.set_weights = lambda *args, **kwargs:namespace['set_weights'](self, *args, **kwargs)
   if lead_tau is not None:
     self.extrapolate_lead = namespace['extrapolate_lead']
-    self.process_lead = lambda lead:namespace['process_lead'](self, lead)
+    self.process_lead = lambda lead, need=0.:namespace['process_lead'](self, lead, need)
   self.update_predicted_danger_margin=lambda *a:namespace["update_predicted_danger_margin"](self,*a)
   arrays=[np.zeros(13) for _ in range(4)]
   namespace["update"](self, carrot, reset, NS(leadOne=lead, leadTwo=second), 20., *arrays, cutout_relief_enabled=enabled)

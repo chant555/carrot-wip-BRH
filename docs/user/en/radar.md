@@ -86,7 +86,7 @@ Turning off lead prediction fusion does not disable assisted slowing in [Carrot 
 - `A` (1) selects the more conservative of the radar and neural-adjusted predictions after accounting for stopping distance.
 - `B` (2) favors A when stopping space is tight and gives the neural prediction more weight as space increases.
 
-In Off, A and B, the risk factor can rise from 0.80 to 0.90 when the car closes on a moving lead that radar tracks reliably and that limits the planned speed.
+In Off, A and B, `decel-3` uses the gap and closing speed to estimate how long a reliably tracked radar lead will keep slowing. It adjusts braking onset for gentle and rapid approaches and helps ease braking as conditions improve. Its speed weight is 100% through 40 km/h, 50% at 45 km/h and zero from 50 km/h. Existing limits near standstill still apply. The following risk factor stays at 0.80 at all speeds.
 
 Only `OFF` enables the extra radar braking margin. When openpilot is already braking behind the same radar lead and the gap is shorter than the target and still shrinking, it can add up to 0.45 m/s² of deceleration. This margin is inactive during stock cruise or Parallax control.
 

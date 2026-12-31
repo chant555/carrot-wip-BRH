@@ -16,7 +16,7 @@ from openpilot.selfdrive.controls.lib.longitudinal_braking_gap import LeadComfor
 
 def load_mpc_update(path):
   """Run production wiring with a recording solver; this is not a solver test."""
-  from openpilot.selfdrive.controls.lib import longitudinal_preview as preview
+  from openpilot.selfdrive.controls.lib import longitudinal_decel3 as decel3, longitudinal_preview as preview
   from openpilot.selfdrive.carrot.traffic_stop import get_traffic_stop_distance_adjust, get_traffic_stop_obstacle_distance
   from openpilot.selfdrive.carrot.radar_motion.lane_change_gap import LaneChangeGapPlan
   from openpilot.selfdrive.controls.lib.longitudinal_cutout import cutout_obstacle_relief
@@ -28,7 +28,7 @@ def load_mpc_update(path):
     def cost_set(self, i, key, value): self.weights[i, key] = np.copy(value)
     def constraints_set(self, *args): pass
 
-  ns = {'np': np, 'math': math, 'struct': struct, 'log': SimpleNamespace(LongitudinalPersonality=SimpleNamespace(standard=1, aggressive=0)),
+  ns = {'np': np, 'decel3': decel3, 'math': math, 'struct': struct, 'log': SimpleNamespace(LongitudinalPersonality=SimpleNamespace(standard=1, aggressive=0)),
             'DT_MDL': .05, 'N': 12, 'COMFORT_BRAKE': 2.5, 'STOP_DISTANCE': 6., 'ACCEL_MIN': -3.5, 'LEAD_ACCEL_TAU': 1.5,
             'MODEL_NAME': 'long', 'ACADOS_SOLVER_TYPE': 'SQP_RTI', 'COST_DIM': 6, 'COST_E_DIM': 5, 'X_DIM': 3, 'PARAM_DIM': 8,
             'A_CHANGE_COST': 200., 'A_CHANGE_COST_STARTING': 10., 'LEAD_DANGER_FACTOR': .8, 'LIMIT_COST': 1e6,
@@ -49,7 +49,7 @@ def load_mpc_update(path):
   ns['PRED_DANGER_IDXS'] = (ns['T_IDXS'] > .2) & (ns['T_IDXS'] < 3.)
   tree = ast.parse(path.read_text(encoding='utf-8'))
   constants = [node for node in tree.body if isinstance(node, ast.Assign)
-               and any(isinstance(target, ast.Name) and target.id in ('J_EGO_COST', 'MOVING_LEAD_DANGER_MAX') for target in node.targets)]
+               and any(isinstance(target, ast.Name) and target.id == 'J_EGO_COST' for target in node.targets)]
   nodes = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith('gen_')]
   exec(compile(ast.Module(body=constants+nodes, type_ignores=[]), str(path), 'exec'), ns)
   cls = ns['LongitudinalMpc']
@@ -60,7 +60,7 @@ def load_mpc_update(path):
 def run_update(cls, level=1, *, distance=45.15, speed=79.04/3.6, lead_speed=None,
                frames=10, status=True, radar=True, enabled=True, reset=False, lane_change=False, mode='acc', lead_index=0,
                lead_accel=0., driving_mode=3, ego_accel=0., gap_enabled=True, relative_speed=None, stop_distance=6.,
-               moving_lead_enabled=True, stop_x=1000., existing=None):
+               moving_lead_enabled=True, stop_x=1000., existing=None, measured_speed=None):
   if lead_speed is None:
     lead_speed = speed-1.96
   lead = SimpleNamespace(status=status, radar=radar, radarTrackId=49, dRel=distance, vLead=lead_speed,
@@ -76,7 +76,7 @@ def run_update(cls, level=1, *, distance=45.15, speed=79.04/3.6, lead_speed=None
   mpc.set_accel_limits(-1.2, 2.)
   for _ in range(20):
     mpc.update(carrot, reset, rs, 30., *(np.zeros(13) for _ in range(4)), lead_accel_response_enabled=enabled, lead_gap_enabled=gap_enabled and enabled,
-               lead_track_frames=(frames, frames), moving_lead_enabled=moving_lead_enabled)
+               lead_track_frames=(frames, frames), moving_lead_enabled=moving_lead_enabled, measured_speed=measured_speed)
   return mpc
 
 
@@ -85,58 +85,52 @@ def mpc_class():
   return load_mpc_update(Path(__file__).resolve().parents[1]/'lib/longitudinal_mpc_lib/long_mpc.py')
 
 
-def test_moving_lead_scales_only_the_danger_bound(mpc_class):
-  factors = []
-  for speed in (0., 3., 7., 13.):
-    args = dict(distance=14., speed=14., lead_speed=speed)
-    old = run_update(mpc_class, moving_lead_enabled=False, **args)
-    new = run_update(mpc_class, **args)
-    assert new.source == old.source == 'lead0'
-    np.testing.assert_array_equal(new.params[:, [0,1,2,3,4,6,7]], old.params[:, [0,1,2,3,4,6,7]])
-    np.testing.assert_array_equal(new.yref, old.yref)
-    safe = 14.**2 / 4.8 + .65 * 14. + 6.
-    factors.append(new.params[0,5])
-    assert factors[-1] == pytest.approx(min(.90, .8 + .2 * speed**2 / 5. / safe))
-  assert factors[0] == .8 and factors[-1] == .9
-  assert np.all(np.diff(factors) > 0.)
+@pytest.mark.parametrize('kph', [20., 40., 45., 50., 80., 110.])
+@pytest.mark.parametrize('relative_speed', [-2., -.45, .2])
+def test_decel3_keeps_base_danger_bound(mpc_class, kph, relative_speed):
+  v = kph / 3.6
+  mpc = run_update(mpc_class, distance=8., speed=v, lead_speed=v+relative_speed,
+                   measured_speed=v, lead_accel=-.4)
+  np.testing.assert_array_equal(mpc.params[:,5], .8)
+  assert mpc.lead_danger_factor == .8
+  assert (mpc.lead_anticipation[0].need > 0.) == (kph < 50.)
 
 
 @pytest.mark.parametrize('kwargs', [{'reset': True}, {'frames': 1}, {'radar': False}, {'status': False},
-                                    {'lead_index': 1}, {'lane_change': True}, {'moving_lead_enabled': False},
-                                    {'stop_x': 1.}, {'distance': 150.}, {'lead_speed': 0., 'lead_accel': 1.},
-                                    {'relative_speed': .2}, {'relative_speed': -.1}, {'relative_speed': np.nan}])
-def test_moving_lead_factor_clears_on_ineligible_update(mpc_class, kwargs):
-  args = dict(distance=14., speed=14., lead_speed=12.)
+                                    {'lane_change': True}, {'moving_lead_enabled': False}, {'measured_speed': 50./3.6},
+                                    {'measured_speed': np.nan}, {'measured_speed': None}, {'relative_speed': np.nan}])
+def test_decel3_clears_on_ineligible_update(mpc_class, kwargs):
+  args = dict(distance=9., speed=10., lead_speed=9.5, lead_accel=-.4, measured_speed=10.)
   mpc = run_update(mpc_class, **args)
-  assert mpc.params[0,5] > .8
+  assert mpc.lead_anticipation[0].need > .9
   run_update(mpc_class, existing=mpc, **(args | kwargs))
+  assert mpc.lead_anticipation[0].need == 0.
   np.testing.assert_array_equal(mpc.params[:,5], .8)
 
 
-def test_moving_lead_uses_measured_closing_speed(mpc_class):
-  # A stuck SCC target can report 10.4 m and +0.2 m/s while planned ego
-  # speed exceeds its reported speed. Do not amplify that discrepancy.
-  factors = [run_update(mpc_class, speed=16., distance=10.4, lead_speed=15., relative_speed=rel).params[0,5]
-             for rel in (.2, 0., -.1, -.45, -.8, -2.)]
-  np.testing.assert_allclose(factors, [.8, .8, .8, .85, .9, .9])
+def test_decel3_scales_once_with_measured_speed(mpc_class):
+  # The filtered solver speed stays fixed throughout the sweep.
+  def solve(kph):
+    return run_update(mpc_class, distance=9., speed=10., lead_speed=9.5, lead_accel=-.4, measured_speed=kph/3.6)
+  low, mid, high = (solve(v) for v in (40., 45., 50.))
+  assert low.lead_anticipation[0].need == mid.lead_anticipation[0].need
+  assert low.a_change_cost < mid.a_change_cost < high.a_change_cost
+  assert mid.a_change_cost == pytest.approx((low.a_change_cost + high.a_change_cost) / 2.)
+  assert low.params[4,2] < mid.params[4,2] < high.params[4,2]
+  baseline = run_update(mpc_class, distance=9., speed=10., lead_speed=9.5, lead_accel=-.4, moving_lead_enabled=False)
+  np.testing.assert_array_equal(high.params, baseline.params)
+  assert high.a_change_cost == baseline.a_change_cost
 
 
-def test_moving_lead_ends_at_predicted_stop_or_other_obstacle(mpc_class):
-  args = dict(distance=12., speed=14., lead_speed=8.)
+def test_decel3_preserves_other_obstacles_and_modes(mpc_class):
+  args = dict(distance=12., speed=14., lead_speed=8., measured_speed=14.)
   mpc = run_update(mpc_class, stop_x=38., **args)
-  assert mpc.params[0,5] > .8
-  assert mpc.params[-1,5] == .8
-  # Margin reporting must use the actual per-node constraints, including a
-  # later node where the signal has taken priority over the physical lead.
+  np.testing.assert_array_equal(mpc.params[:,5], .8)
   mpc.x_sol[:,1] = 14.
   obstacle = np.full(13, 100.)
   obstacle[6] = 20.
   mpc.update_predicted_danger_margin(SimpleNamespace(status=True), obstacle, .65, 2.4, 6.)
-  assert mpc.params[6,5] == .8
   assert mpc.predicted_danger_margin == pytest.approx(20. - .8 * (14.**2 / 4.8 + .65 * 14. + 6.))
-  stopped = run_update(mpc_class, distance=12., speed=14., lead_speed=2., lead_accel=-5.)
-  assert stopped.params[0,5] > .8
-  assert stopped.params[-1,5] == .8
   blended = run_update(mpc_class, mode='blended', **args)
   np.testing.assert_array_equal(blended.params[:,5], 1.)
 
