@@ -238,5 +238,28 @@ class TestSignalProcessing(unittest.TestCase):
       self.assertEqual(proposal[:2], (state, strength))
       self.assertEqual(proposal[2], evidence if state != 'unknown' else {})
 
+  def test_day_proposals_accepts_opencv4_and_opencv5_findnonzero_shapes(self):
+    from unittest import mock
+    import signal_tracker
+    frame = TestDayProposals().frame()
+    orig = cv2.findNonZero
+    outputs = []
+    for reshape in (lambda p: p.reshape(-1, 1, 2), lambda p: p.reshape(-1, 2)):
+      def fake_find_non_zero(mask, _orig=orig, _reshape=reshape):
+        pts = _orig(mask)
+        return None if pts is None else _reshape(pts)
+      with mock.patch.object(signal_tracker.cv2, 'findNonZero', side_effect=fake_find_non_zero):
+        outputs.append(day_proposals(frame))
+    self.assertTrue(any(d['raw'] == 'red' for d in outputs[0]))
+    self.assertEqual(outputs[0], outputs[1])
+
+  def test_lamp_regions_interior_mask_is_uint8(self):
+    from signal_tracker import _lamp_regions
+    for interior, disk in _lamp_regions(20, 80):
+      self.assertEqual(interior.dtype, np.uint8)
+      self.assertEqual(disk.dtype, np.bool_)
+      sample = np.full((20, 80), 255, dtype=np.uint8)
+      self.assertEqual((sample & interior).dtype, np.uint8)
+
 
 if __name__=='__main__':unittest.main()
