@@ -71,7 +71,8 @@ def illuminated_green(rgb, box):
 def _lamp_regions(h, w):
   # Cache only geometry. Neither camera pixels nor previous lamp colors survive.
   yy, xx = np.ogrid[:h, :w]
-  return tuple(((xx >= (xc-.13)*w) & (xx <= (xc+.13)*w) & (yy >= .15*h) & (yy <= .85*h),
+  return tuple((np.where((xx >= (xc-.13)*w) & (xx <= (xc+.13)*w) & (yy >= .15*h) & (yy <= .85*h),
+                         np.uint8(255), np.uint8(0)),
                 (xx+.5-xc*w)**2 + (yy+.5-.5*h)**2 <= max(1., .32*h)**2) for xc in (.125, .875))
 
 
@@ -285,11 +286,13 @@ def day_proposals(rgb, *, conservative_green=False, gray=None):
   val = cv2.max(cv2.max(r, g), b)  # Exact HSV V channel for 8-bit RGB.
   top = cv2.morphologyEx(val, cv2.MORPH_TOPHAT, np.ones((15, 15), np.uint8))
   points = cv2.findNonZero(cv2.bitwise_and(cv2.compare(top, 70, cv2.CMP_GE), cv2.compare(val, 140, cv2.CMP_GE)))
-  if points is None:
+  if points is None or points.size == 0:
     return []
   # Only bright cores can contribute. Restore original coordinates before
   # component labelling so color adjacency and candidate order are unchanged.
-  xs, ys = points[:, 0, 0], points[:, 0, 1]
+  # OpenCV 4 returns (N, 1, 2) while OpenCV 5 returns (N, 2).
+  points = points.reshape(-1, 2)
+  xs, ys = points[:, 0], points[:, 1]
   hsv = cv2.cvtColor(roi[ys, xs][None], cv2.COLOR_RGB2HSV)
   is_red = cv2.bitwise_or(cv2.inRange(hsv, (0, 90, 140), (12, 255, 255)),
                           cv2.inRange(hsv, (170, 90, 140), (179, 255, 255)))
