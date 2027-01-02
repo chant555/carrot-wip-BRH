@@ -230,12 +230,15 @@ def test_production_output_veto_after_mpc_and_coasting(hold, accel):
   exec(compile(ast.Module([method], type_ignores=[]), str(path), 'exec'), ns)
   p = NS(output_should_stop=False, output_v_target_now=2., output_a_target=accel)
   p.apply_signal_start_guard = lambda carrot, speed: ns['apply_signal_start_guard'](p, carrot, speed)
-  # Execute the real last output operations, including the preceding coast call.
+  # Run the production output path from coasting onward, including any later overrides.
+  start = next(i for i, stmt in enumerate(update.body)
+               if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+               and ast.unparse(stmt.value.func) == 'self.update_coasting')
   p.update_coasting = lambda *a: setattr(p, 'output_a_target', accel)
   p.apply_signal_stop_prepare = lambda *a: None
   ns.update(self=p, carrot=NS(start_decision=NS(hold=hold)), sm={}, v_cruise_kph=80., v_ego=0.,
-            v_cruise=20., reset_state=False, force_slow_decel=False, coasting_turn_blocked=False, cutin_predecel_limit=None)
-  exec(compile(ast.Module(update.body[-3:], type_ignores=[]), str(path), 'exec'), ns)
+            v_cruise=20., isolated=False, reset_state=False, force_slow_decel=False, coasting_turn_blocked=False, cutin_predecel_limit=None)
+  exec(compile(ast.Module(update.body[start:], type_ignores=[]), str(path), 'exec'), ns)
   assert p.output_should_stop == hold
   assert p.output_v_target_now == (0. if hold else 2.)
   assert p.output_a_target == (min(accel, 0.) if hold else accel)
